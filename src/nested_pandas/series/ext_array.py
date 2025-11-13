@@ -255,9 +255,6 @@ class NestedExtensionArray(ExtensionArray):
         # Hack with np.empty is the only way to force numpy to create 1-d array of objects
         result = np.empty(shape=len(self), dtype=object)
 
-        for i, value in enumerate(self._chunked_array):
-            result[i] = self._convert_struct_scalar_to_df(value, copy=copy, na_value=na_value)
-
         return result
 
     @property
@@ -389,19 +386,34 @@ class NestedExtensionArray(ExtensionArray):
         """
         return type(self)(self._chunked_array, validate=False)
 
-    def _formatter(self, boxed: bool = False) -> Callable[[Any], str | None]:
-        # TODO: make formatted strings more pretty
-        # https://github.com/lincc-frameworks/nested-pandas/issues/50
+    def _formatter(self, boxed: bool=False) ->Callable[[Any], str | None]:
+        """Return a formatter function for the extension array.
+    
+        Parameters
+        ----------
+        boxed : bool, default False
+            Whether the formatter is used in a boxed context (like Series display)
+            or not (like repr).
+        
+        Returns
+        -------
+        callable
+            A function that takes a value and returns its string representation.
+        """
         if boxed:
-
-            def box_formatter(value):
-                if value is pd.NA:
-                    return str(pd.NA)
-                scalar = convert_df_to_pa_scalar(value, pa_type=self._pyarrow_dtype)
-                return str(scalar.as_py())
-
-            return box_formatter
-        return repr
+            def formatter(value) -> str | None:
+                if value is None or value is pd.NA:
+                    return "NA"
+                if not isinstance(value, pd.DataFrame):
+                    return str(value)
+                return f"NestedDataFrame(shape={value.shape}, columns={list(value.columns)})"
+        else:
+            def formatter(value) -> str | None:
+                if value is None or value is pd.NA:
+                    return "NA"
+                return "NestedDataFrame"
+    
+        return formatter
 
     @classmethod
     def _concat_same_type(cls, to_concat: Sequence[Self]) -> Self:  # type: ignore[name-defined] # noqa: F821
