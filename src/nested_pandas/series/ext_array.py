@@ -397,7 +397,6 @@ class NestedExtensionArray(ExtensionArray):
             def box_formatter(value):
                 if value is pd.NA:
                     return str(pd.NA)
-                scalar = convert_df_to_pa_scalar(value, pa_type=self._pyarrow_dtype)
                 return str(scalar.as_py())
 
             return box_formatter
@@ -456,7 +455,7 @@ class NestedExtensionArray(ExtensionArray):
 
     # Adopted from ArrowExtensionArray
     def __setstate__(self, state):
-        state["_chunked_array"] = pa.chunked_array(state["_chunked_array"])
+        """Restore the state of the NestedExtensionArray when unpickling"""
         self.__dict__.update(state)
 
     # End of Additional magic methods #
@@ -786,15 +785,6 @@ class NestedExtensionArray(ExtensionArray):
             pa_type = self._chunked_array.chunk(0).field(field).type
         else:
             pa_type = None
-
-        try:
-            pa_array = pa.array(value, from_pandas=True, type=pa_type)
-        except (ValueError, TypeError) as e:
-            raise TypeError(
-                f"New values must be convertible to the existing list pyarrow type, {pa_type}. "
-                "If you want to replace field with values of a new type, use series.nest.with_list_field() "
-                "or NestedExtensionArray.set_list_field(..., keep_dtype=False) instead."
-            ) from e
 
         if not is_pa_type_a_list(pa_array.type):
             raise ValueError(f"Expected a list array, got {pa_array.type}")
