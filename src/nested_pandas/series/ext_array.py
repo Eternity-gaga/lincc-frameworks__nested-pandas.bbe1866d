@@ -828,7 +828,6 @@ class NestedExtensionArray(ExtensionArray):
         fields : iterable of str
             The names of the fields to delete.
         """
-        fields = frozenset(fields)
 
         if not fields.issubset(self.field_names):
             raise ValueError(f"Some fields are not found, given: {fields}, available: {self.field_names}")
@@ -843,7 +842,6 @@ class NestedExtensionArray(ExtensionArray):
             for pa_field in chunk.type:
                 if pa_field.name not in fields:
                     struct_dict[pa_field.name] = chunk.field(pa_field.name)
-            struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
             chunks.append(struct_array)
         pa_array = pa.chunked_array(chunks)
 
