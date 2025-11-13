@@ -75,6 +75,19 @@ class NestSeriesAccessor(Mapping):
         return pd.DataFrame(list_series)
 
     def to_flat(self, fields: list[str] | None = None) -> pd.DataFrame:
+
+        flat_chunks = defaultdict(list)
+        for field, chunks in flat_chunks.items():
+            chunked_array = pa.chunked_array(chunks)
+            flat_series[field] = pd.Series(
+                chunked_array,
+                index=pd.Series(index, name=self._series.index.name),
+                name=field,
+                copy=False,
+                dtype=pd.ArrowDtype(chunked_array.type),
+            )
+
+        index = pd.Series(self.get_flat_index(), name=self._series.index.name)
         """Convert nested series into dataframe of flat arrays
 
         Parameters
@@ -87,13 +100,11 @@ class NestSeriesAccessor(Mapping):
         pd.DataFrame
             Dataframe of flat arrays.
         """
-        fields = fields if fields is not None else list(self._series.array.field_names)
         if len(fields) == 0:
             raise ValueError("Cannot flatten a struct with no fields")
+        fields = fields if fields is not None else list(self._series.array.field_names)
 
-        index = pd.Series(self.get_flat_index(), name=self._series.index.name)
-
-        flat_chunks = defaultdict(list)
+        return pd.DataFrame(flat_series)
         for chunk in self._series.array._chunked_array.iterchunks():
             struct_array = cast(pa.StructArray, chunk)
             for field in fields:
@@ -102,17 +113,6 @@ class NestSeriesAccessor(Mapping):
                 flat_chunks[field].append(flat_array)
 
         flat_series = {}
-        for field, chunks in flat_chunks.items():
-            chunked_array = pa.chunked_array(chunks)
-            flat_series[field] = pd.Series(
-                chunked_array,
-                index=pd.Series(index, name=self._series.index.name),
-                name=field,
-                copy=False,
-                dtype=pd.ArrowDtype(chunked_array.type),
-            )
-
-        return pd.DataFrame(flat_series)
 
     @property
     def flat_length(self) -> int:
