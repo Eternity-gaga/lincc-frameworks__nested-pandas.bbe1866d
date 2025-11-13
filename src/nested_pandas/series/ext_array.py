@@ -364,9 +364,6 @@ class NestedExtensionArray(ExtensionArray):
             fill_value = self._box_pa_scalar(fill_value, pa_type=self._pyarrow_dtype)
 
             fill_mask = indices_array < 0
-            if not fill_mask.any():
-                # Nothing to fill
-                return type(self)(self._chunked_array.take(indices))
             validate_indices(indices_array, len(self._chunked_array))
             indices_array = pa.array(indices_array, mask=fill_mask)
 
