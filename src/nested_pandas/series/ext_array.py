@@ -571,7 +571,6 @@ class NestedExtensionArray(ExtensionArray):
         for chunk in array.iterchunks():
             if not pa.types.is_struct(chunk.type):
                 raise ValueError(f"Expected a StructArray, got {chunk.type}")
-            struct_array = cast(pa.StructArray, chunk)
 
             first_list_array: pa.ListArray | None = None
             for field in struct_array.type:
@@ -733,8 +732,6 @@ class NestedExtensionArray(ExtensionArray):
                     "If keep_dtype is True, the field must exist in the series. "
                     f"Got: {field}, available: {self.field_names}"
                 )
-            # Get the current element type of list-array
-            pa_type = self._chunked_array.chunk(0).field(field).type.value_type
         else:
             pa_type = None
 
