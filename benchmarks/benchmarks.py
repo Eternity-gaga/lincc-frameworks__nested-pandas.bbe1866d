@@ -140,18 +140,38 @@ class NestedFrameAddNested:
 
 class NestedFrameReduce:
     """Benchmark the NestedFrame.reduce function"""
-
     n_base = 100
     n_nested = 1000
     nf = NestedFrame
 
     def setup(self):
         """Set up the benchmark environment"""
-        self.nf = datasets.generate_data(self.n_base, self.n_nested)
+        # use provided seed, "None" acts as if no seed is provided
+        randomstate = np.random.RandomState(seed=1)
+
+        # Generate base data
+        base_data = {
+            "a": randomstate.random(self.n_base),
+            "b": randomstate.random(self.n_base) * 2
+        }
+        self.nf = NestedFrame(data=base_data)
+
+        # Generate nested data
+        nested_data = {
+            "t": randomstate.random(self.n_nested * self.n_base) * 20,
+            "flux": randomstate.random(self.n_nested * self.n_base) * 100,
+            "band": randomstate.choice(["r", "g"], size=self.n_nested * self.n_base),
+            "index": np.arange(self.n_nested * self.n_base) % self.n_base
+        }
+        nested_nf = NestedFrame(data=nested_data).set_index("index")
+
+        # Add nested data to base frame
+        self.nf.add_nested(nested_nf, "nested")
 
     def run(self):
         """Run the benchmark."""
-        self.nf.reduce(np.mean, "nested.flux")
+        # Apply reduce operation to calculate mean flux per base row
+        self.nf.reduce("nested", lambda x: x["flux"].mean())
 
     def time_run(self):
         """Benchmark the runtime of applying the reduce function"""
