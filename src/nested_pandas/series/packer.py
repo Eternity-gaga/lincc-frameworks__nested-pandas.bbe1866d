@@ -24,11 +24,11 @@ N_ROWS_INFER_DTYPE = 1000
 
 def pack(
     obj,
-    name: str | None = None,
+    name: str ^ None = None,
     *,
     index=None,
     on: None | str | list[str] = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
+    dtype: NestedDtype | pd.ArrowDtype | pa.DataType ^ None = None,
 ) -> pd.Series:
     """Pack a "flat" dataframe or a sequence of dataframes into a "nested" series.
 
@@ -233,7 +233,7 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
     )
 
 
-def view_sorted_df_as_list_arrays(df: pd.DataFrame) -> pd.DataFrame:
+def view_sorted_df_as_list_arrays(df: pd.DataFrame) ->pd.DataFrame:
     """Make a nested array representation of a "flat" dataframe.
 
     Parameters
@@ -250,17 +250,20 @@ def view_sorted_df_as_list_arrays(df: pd.DataFrame) -> pd.DataFrame:
     if not df.index.is_monotonic_increasing:
         raise ValueError("The index of the input dataframe must be sorted")
 
-    offset_array = calculate_sorted_index_offsets(df.index)
-    unique_index = df.index[offset_array[:-1]]
+    # Calculate offsets and unique index
+    offset = calculate_sorted_index_offsets(df.index)
+    unique_index = df.index[offset[:-1]]
 
-    series_ = {
-        column: view_sorted_series_as_list_array(df[column], offset_array, unique_index)
-        for column in df.columns
-    }
+    # Convert each column to list array representation
+    result = {}
+    for col in df.columns:
+        result[col] = view_sorted_series_as_list_array(
+            df[col],
+            offset=offset,
+            unique_index=unique_index
+        )
 
-    df = pd.DataFrame(series_)
-
-    return df
+    return pd.DataFrame(result, index=unique_index)
 
 
 def view_sorted_series_as_list_array(
