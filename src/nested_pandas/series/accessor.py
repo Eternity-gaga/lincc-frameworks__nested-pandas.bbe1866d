@@ -18,7 +18,7 @@ __all__ = ["NestSeriesAccessor"]
 
 
 @register_series_accessor("nest")
-class NestSeriesAccessor(Mapping):
+class NestSeriesAccessor():
     """Accessor for operations on Series of NestedDtype
 
     This accessor implements `MutableMapping` interface over the fields of the
