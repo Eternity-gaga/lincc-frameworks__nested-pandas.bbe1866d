@@ -274,15 +274,38 @@ class NestedFrame(pd.DataFrame):
                 nest_cols.append(column)
         return nest_cols
 
-    def _parse_hierarchical_components(self, delimited_path: str, delimiter: str = ".") -> list[str]:
+    def _parse_hierarchical_components(self, delimited_path: str, delimiter:
+        str='.') ->list[str]:
         """
         Given a string that may be a delimited path, parse it into its components,
         respecting backticks that are used to protect component names that may contain the delimiter.
         """
-        aliases = getattr(self, "_aliases", None)
-        if aliases is None:
-            delimited_path, aliases = _identify_aliases(delimited_path)
-        return [aliases.get(x, x) for x in delimited_path.split(delimiter)]
+        # Handle empty string case
+        if not delimited_path:
+            return []
+    
+        # Pattern to match either:
+        # 1. A backtick-quoted string (and capture the content)
+        # 2. Any sequence of non-delimiter characters
+        pattern = r'`([^`]*)`|([^{}]+)'.format(re.escape(delimiter))
+    
+        components = []
+        for match in re.finditer(pattern, delimited_path):
+            # The match will be in group 1 if backtick-quoted, group 2 otherwise
+            component = match.group(1) or match.group(2)
+            components.append(component)
+    
+        # Split any remaining parts that weren't captured (due to delimiters outside quotes)
+        # This handles cases like "a.b`c.d`.e" where we have unquoted delimiters
+        final_components = []
+        for component in components:
+            if not component.startswith('`') and delimiter in component:
+                # Split unquoted components that contain the delimiter
+                final_components.extend(part for part in component.split(delimiter) if part)
+            else:
+                final_components.append(component)
+    
+        return final_components
 
     def _is_known_hierarchical_column(self, components: list[str] | str) -> bool:
         """Determine whether a string is a known hierarchical column name"""
