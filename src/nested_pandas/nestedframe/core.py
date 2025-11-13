@@ -679,8 +679,6 @@ class NestedFrame(pd.DataFrame):
         # single nest, or have nothing but base columns.  Mixed structures are not
         # supported, so preflight the expression.
         nest_names = self.extract_nest_names(expr, **kwargs)
-        if len(nest_names) > 1:
-            raise ValueError("Queries cannot target multiple structs/layers, write a separate query for each")
         result = self.eval(expr, **kwargs)
         # If the result is a _SeriesFromNest, then the evaluation has caused unpacking,
         # which means that a nested attribute was referenced.  Apply this result
