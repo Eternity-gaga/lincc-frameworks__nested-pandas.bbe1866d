@@ -588,9 +588,9 @@ class NestedExtensionArray(ExtensionArray):
                     raise ValueError("Offsets of all ListArrays must be the same")
 
     @classmethod
-    def from_arrow_ext_array(cls, array: ArrowExtensionArray) -> Self:  # type: ignore[name-defined] # noqa: F821
+    def from_arrow_ext_array(cls, array: ArrowExtensionArray) ->Self:
         """Create a NestedExtensionArray from pandas' ArrowExtensionArray"""
-        return cls(array._pa_array)
+        return cls(array._data, validate=True)
 
     def to_arrow_ext_array(self) -> ArrowExtensionArray:
         """Convert the extension array to pandas' ArrowExtensionArray"""
