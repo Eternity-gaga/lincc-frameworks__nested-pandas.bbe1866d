@@ -828,23 +828,28 @@ class NestedExtensionArray(ExtensionArray):
         fields : iterable of str
             The names of the fields to delete.
         """
-        fields = frozenset(fields)
-
-        if not fields.issubset(self.field_names):
-            raise ValueError(f"Some fields are not found, given: {fields}, available: {self.field_names}")
-
-        if len(self.field_names) - len(fields) == 0:
-            raise ValueError("Cannot delete all fields")
-
+        fields_to_remove = set(fields)
+        if not fields_to_remove:
+            return
+    
+        current_fields = set(self.field_names)
+        remaining_fields = current_fields - fields_to_remove
+    
+        if not remaining_fields:
+            raise ValueError("Cannot remove all fields from the struct array")
+    
+        if not fields_to_remove.issubset(current_fields):
+            missing_fields = fields_to_remove - current_fields
+            raise ValueError(f"Fields not found in array: {missing_fields}")
+    
         chunks = []
         for chunk in self._chunked_array.iterchunks():
             chunk = cast(pa.StructArray, chunk)
             struct_dict = {}
-            for pa_field in chunk.type:
-                if pa_field.name not in fields:
-                    struct_dict[pa_field.name] = chunk.field(pa_field.name)
+            for field in remaining_fields:
+                struct_dict[field] = chunk.field(field)
             struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
             chunks.append(struct_array)
+    
         pa_array = pa.chunked_array(chunks)
-
-        self._replace_chunked_array(pa_array, validate=False)
+        self._replace_chunked_array(pa_array, validate=True)
