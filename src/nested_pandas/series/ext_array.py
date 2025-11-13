@@ -554,6 +554,7 @@ class NestedExtensionArray(ExtensionArray):
         return cls._from_sequence(scalars, dtype=dtype)
 
     @property
+    @property
     def _pyarrow_dtype(self) -> pa.DataType:
         """PyArrow data type of the extension array"""
         return self._dtype.pyarrow_dtype
