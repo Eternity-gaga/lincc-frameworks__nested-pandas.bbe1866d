@@ -51,8 +51,6 @@ class NestSeriesAccessor(Mapping):
             Dataframe of list-arrays.
         """
         fields = fields if fields is not None else list(self._series.array.field_names)
-        if len(fields) == 0:
-            raise ValueError("Cannot convert a struct with no fields to lists")
 
         list_chunks = defaultdict(list)
         for chunk in self._series.array._chunked_array.iterchunks():
