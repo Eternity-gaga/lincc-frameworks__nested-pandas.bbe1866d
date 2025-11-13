@@ -210,7 +210,7 @@ def _subexprs_by_nest(parents: list, node) -> dict[str, list]:
     return result
 
 
-def _identify_aliases(expr: str) -> tuple[str, dict[str, str]]:
+def _identify_aliases(expr: str) ->tuple[str, dict[str, str]]:
     """
     Given an expression string, identify backtick-quoted names
     and replace them with cleaned names, returning the cleaned
@@ -218,15 +218,22 @@ def _identify_aliases(expr: str) -> tuple[str, dict[str, str]]:
     clean aliases to the original names.
     """
     aliases = {}
-
-    def sub_and_alias(match):
-        original = match.group(0)[1:-1]  # remove backticks
-        alias = clean_column_name(original)
-        if alias != original:
-            aliases[alias] = original
-        return alias
-
-    return _backtick_protected_names.sub(sub_and_alias, expr), aliases
+    cleaned_expr = expr
+    
+    # Find all backtick-protected names in the expression
+    for match in _backtick_protected_names.finditer(expr):
+        original = match.group(0)
+        # Remove backticks to get the original name
+        name = original[1:-1]
+        # Clean the name to create an alias
+        clean_name = clean_column_name(name)
+        # Only create alias if cleaned name is different
+        if clean_name != name:
+            aliases[clean_name] = name
+        # Replace the original backtick-quoted name with clean name in expression
+        cleaned_expr = cleaned_expr.replace(original, clean_name)
+    
+    return cleaned_expr, aliases
 
 
 class NestedFrame(pd.DataFrame):
