@@ -345,7 +345,6 @@ class NestedFrame(pd.DataFrame):
             if len(components) != 2:
                 raise ValueError(f"Only one level of nesting is supported; given {key}")
             nested, field = components
-            new_nested_series = self[nested].nest.with_flat_field(field, value)
             return super().__setitem__(nested, new_nested_series)
 
         # Adding a new nested structure from a column
