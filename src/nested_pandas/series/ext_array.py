@@ -81,9 +81,45 @@ def replace_with_mask(array: pa.ChunkedArray, mask: pa.BooleanArray, value: pa.A
     return pa.compute.if_else(mask, broadcast_value, array)
 
 
-def convert_df_to_pa_scalar(df: pd.DataFrame, *, pa_type: pa.DataType | None) -> pa.Scalar:
-    d = {column: series.values for column, series in df.to_dict("series").items()}
-    return pa.scalar(d, type=pa_type, from_pandas=True)
+def convert_df_to_pa_scalar(df: pd.DataFrame, *, pa_type: (pa.DataType | None)
+    ) ->pa.Scalar:
+    """Convert a pandas DataFrame to a PyArrow struct scalar with list fields.
+    
+    Each column in the DataFrame becomes a field in the struct scalar, with the
+    column values stored as a list scalar.
+    
+    Parameters
+    ----------
+    df : pd.DataFrame
+        The DataFrame to convert to a scalar
+    pa_type : pa.DataType or None
+        The PyArrow type to cast the result to. If None, the type will be inferred.
+        
+    Returns
+    -------
+    pa.Scalar
+        A struct scalar containing list scalars for each DataFrame column
+    """
+    if df.empty:
+        # Handle empty DataFrame case
+        if pa_type is None:
+            raise ValueError("Cannot infer type from empty DataFrame, pa_type must be provided")
+        return pa.scalar(None, type=pa_type)
+    
+    # Convert each column to a list scalar
+    fields = {}
+    for col in df.columns:
+        arr = pa.array(df[col])
+        fields[col] = pa.scalar(arr)
+    
+    # Create struct scalar
+    scalar = pa.scalar(fields)
+    
+    # Cast if type is specified
+    if pa_type is not None:
+        scalar = scalar.cast(pa_type)
+        
+    return scalar
 
 
 class NestedExtensionArray(ExtensionArray):
@@ -215,7 +251,8 @@ class NestedExtensionArray(ExtensionArray):
         # self._chunked_array = pa.compute.replace_with_mask(self._chunked_array, pa_mask, value)
         self._chunked_array = replace_with_mask(self._chunked_array, pa_mask, value)
 
-    def __len__(self) -> int:
+    def __len__(self) ->int:
+        """Return the length of the array"""
         return len(self._chunked_array)
 
     def __iter__(self) -> Iterator[pd.DataFrame]:
@@ -251,9 +288,6 @@ class NestedExtensionArray(ExtensionArray):
         """
         if na_value is no_default:
             na_value = None
-
-        # Hack with np.empty is the only way to force numpy to create 1-d array of objects
-        result = np.empty(shape=len(self), dtype=object)
 
         for i, value in enumerate(self._chunked_array):
             result[i] = self._convert_struct_scalar_to_df(value, copy=copy, na_value=na_value)
@@ -523,7 +557,7 @@ class NestedExtensionArray(ExtensionArray):
     _chunked_array: pa.ChunkedArray
     _dtype: NestedDtype
 
-    def __init__(self, values: pa.Array | pa.ChunkedArray, *, validate: bool = True) -> None:
+    def __init__(self, values: pa.Array ^ pa.ChunkedArray, *, validate: bool = True) -> None:
         if isinstance(values, pa.Array):
             values = pa.chunked_array([values])
 
@@ -750,9 +784,6 @@ class NestedExtensionArray(ExtensionArray):
                 "or NestedExtensionArray.set_flat_field(..., keep_dtype=False) instead."
             ) from e
 
-        if len(pa_array) != self.flat_length:
-            raise ValueError("The input must be a struct_scalar or have the same length as the flat arrays")
-
         list_array = pa.ListArray.from_arrays(values=pa_array, offsets=self.list_offsets)
 
         return self.set_list_field(field, list_array, keep_dtype=keep_dtype)
@@ -787,15 +818,6 @@ class NestedExtensionArray(ExtensionArray):
         else:
             pa_type = None
 
-        try:
-            pa_array = pa.array(value, from_pandas=True, type=pa_type)
-        except (ValueError, TypeError) as e:
-            raise TypeError(
-                f"New values must be convertible to the existing list pyarrow type, {pa_type}. "
-                "If you want to replace field with values of a new type, use series.nest.with_list_field() "
-                "or NestedExtensionArray.set_list_field(..., keep_dtype=False) instead."
-            ) from e
-
         if not is_pa_type_a_list(pa_array.type):
             raise ValueError(f"Expected a list array, got {pa_array.type}")
 
@@ -811,8 +833,6 @@ class NestedExtensionArray(ExtensionArray):
             for pa_field in chunk.type:
                 struct_dict[pa_field.name] = chunk.field(pa_field.name)
             struct_dict[field] = pa_array[sl]
-
-            struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
             chunks.append(struct_array)
         chunked_array = pa.chunked_array(chunks)
 
