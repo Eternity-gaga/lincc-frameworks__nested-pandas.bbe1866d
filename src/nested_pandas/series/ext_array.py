@@ -523,15 +523,26 @@ class NestedExtensionArray(ExtensionArray):
     _chunked_array: pa.ChunkedArray
     _dtype: NestedDtype
 
-    def __init__(self, values: pa.Array | pa.ChunkedArray, *, validate: bool = True) -> None:
+    def __init__(self, values: (pa.Array | pa.ChunkedArray), *, validate: bool=True
+        ) ->None:
+        """Initialize the extension array with the given PyArrow array or chunked array.
+
+        Parameters
+        ----------
+        values : pyarrow.Array or pyarrow.ChunkedArray
+            The array to be wrapped, must be a struct array with all fields being list
+            arrays of the same lengths.
+        validate : bool, default True
+            Whether to validate the input array.
+        """
         if isinstance(values, pa.Array):
             values = pa.chunked_array([values])
-
+    
         if validate:
             self._validate(values)
-
+    
         self._chunked_array = values
-        self._dtype = NestedDtype(values.type)
+        self._dtype = NestedDtype(values.chunk(0).type)
 
     @classmethod
     def from_sequence(cls, scalars, *, dtype: NestedDtype | pd.ArrowDtype | pa.DataType = None) -> Self:  # type: ignore[name-defined] # noqa: F821
