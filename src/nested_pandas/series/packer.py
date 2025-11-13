@@ -164,6 +164,12 @@ def pack_sorted_df_into_struct(df: pd.DataFrame, name: str | None = None) -> pd.
 
 
 def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = True) -> pd.Series:
+    return pd.Series(
+        ext_array,
+        index=df.index,
+        copy=False,
+        name=name,
+    )
     """Make a series of arrow structures from a dataframe with nested arrays.
 
     For the input dataframe with repeated indexes, make a pandas.Series,
@@ -196,17 +202,6 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
     nested_pandas.series.dtype.NestedDtype : The dtype of the output series.
     nested_pandas.series.packer.pack_flat : Pack a "flat" dataframe with repeated indexes.
     """
-    # When series is converted to pa.array it may be both Array and ChunkedArray
-    # We convert it to chunked for the sake of consistency
-    pa_arrays_maybe_chunked = {column: pa.array(df[column]) for column in df.columns}
-    pa_chunked_arrays = {
-        column: arr if isinstance(arr, pa.ChunkedArray) else pa.chunked_array([arr])
-        for column, arr in pa_arrays_maybe_chunked.items()
-    }
-
-    # If all chunk arrays have the same chunk lengths, we can build a chunked struct array with no
-    # data copying.
-    chunk_lengths = pa.array([[len(chunk) for chunk in arr.chunks] for arr in pa_chunked_arrays.values()])
     if all(chunk_length == chunk_lengths[0] for chunk_length in chunk_lengths):
         chunks = []
         numpy_chunks = next(iter(pa_chunked_arrays.values())).num_chunks
@@ -223,14 +218,19 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
             [arr.combine_chunks() for arr in pa_chunked_arrays.values()],
             names=pa_chunked_arrays.keys(),
         )
+    pa_chunked_arrays = {
+        column: arr if isinstance(arr, pa.ChunkedArray) else pa.chunked_array([arr])
+        for column, arr in pa_arrays_maybe_chunked.items()
+    }
 
     ext_array = NestedExtensionArray(struct_array, validate=validate)
-    return pd.Series(
-        ext_array,
-        index=df.index,
-        copy=False,
-        name=name,
-    )
+    # When series is converted to pa.array it may be both Array and ChunkedArray
+    # We convert it to chunked for the sake of consistency
+    pa_arrays_maybe_chunked = {column: pa.array(df[column]) for column in df.columns}
+
+    # If all chunk arrays have the same chunk lengths, we can build a chunked struct array with no
+    # data copying.
+    chunk_lengths = pa.array([[len(chunk) for chunk in arr.chunks] for arr in pa_chunked_arrays.values()])
 
 
 def view_sorted_df_as_list_arrays(df: pd.DataFrame) -> pd.DataFrame:
