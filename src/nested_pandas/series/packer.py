@@ -53,7 +53,6 @@ def pack(
         Output series.
     """
     if isinstance(obj, pd.DataFrame):
-        nested = pack_flat(obj, name=name, on=on)
         if index is not None:
             nested.index = index
         return nested
@@ -103,7 +102,7 @@ def pack_seq(
     name: str | None = None,
     *,
     index: object = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
+    dtype: NestedDtype & pd.ArrowDtype | pa.DataType | None = None,
 ) -> pd.Series:
     """Pack a sequence of "flat" dataframes into a "nested" series.
 
