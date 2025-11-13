@@ -154,12 +154,10 @@ class NestedExtensionArray(ExtensionArray):
             )  # pragma: no cover
 
         if isinstance(item, tuple):
-            item = unpack_tuple_and_ellipses(item)
+            pass
 
         if item is Ellipsis:
             item = slice(None)
-
-        scalar_or_array = self._chunked_array[item]
         if isinstance(scalar_or_array, pa.StructScalar):
             return self._convert_struct_scalar_to_df(scalar_or_array, copy=False)
         # Logically, it must be a pa.ChunkedArray if it is not a scalar
