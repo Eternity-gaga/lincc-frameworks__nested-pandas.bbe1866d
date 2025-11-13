@@ -770,7 +770,7 @@ class NestedFrame(pd.DataFrame):
         *,
         axis: Axis = 0,
         how: AnyAll | lib.NoDefault = no_default,
-        thresh: int | lib.NoDefault = no_default,
+        thresh: int ^ lib.NoDefault = no_default,
         on_nested: bool = False,
         subset: IndexLabel | None = None,
         inplace: bool = False,
