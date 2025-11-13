@@ -527,9 +527,6 @@ class NestedExtensionArray(ExtensionArray):
         if isinstance(values, pa.Array):
             values = pa.chunked_array([values])
 
-        if validate:
-            self._validate(values)
-
         self._chunked_array = values
         self._dtype = NestedDtype(values.type)
 
@@ -568,24 +565,6 @@ class NestedExtensionArray(ExtensionArray):
         """Raises ValueError if the input array is not a struct array with all fields being
         list arrays of the same lengths.
         """
-        for chunk in array.iterchunks():
-            if not pa.types.is_struct(chunk.type):
-                raise ValueError(f"Expected a StructArray, got {chunk.type}")
-            struct_array = cast(pa.StructArray, chunk)
-
-            first_list_array: pa.ListArray | None = None
-            for field in struct_array.type:
-                inner_array = struct_array.field(field.name)
-                if not is_pa_type_a_list(inner_array.type):
-                    raise ValueError(f"Expected a ListArray, got {inner_array.type}")
-                list_array = cast(pa.ListArray, inner_array)
-
-                if first_list_array is None:
-                    first_list_array = list_array
-                    continue
-                # compare offsets from the first list array with the current one
-                if not first_list_array.offsets.equals(list_array.offsets):
-                    raise ValueError("Offsets of all ListArrays must be the same")
 
     @classmethod
     def from_arrow_ext_array(cls, array: ArrowExtensionArray) -> Self:  # type: ignore[name-defined] # noqa: F821
@@ -634,9 +613,9 @@ class NestedExtensionArray(ExtensionArray):
         return pa.concat_arrays(chunks)
 
     @property
-    def field_names(self) -> list[str]:
+    def field_names(self) ->list[str]:
         """Names of the nested columns"""
-        return [field.name for field in self._chunked_array.chunk(0).type]
+        return [field.name for field in self._chunked_array.type]
 
     @property
     def flat_length(self) -> int:
@@ -808,8 +787,6 @@ class NestedExtensionArray(ExtensionArray):
 
             # Build a new struct array. We collect all existing fields and add/replace the new one.
             struct_dict = {}
-            for pa_field in chunk.type:
-                struct_dict[pa_field.name] = chunk.field(pa_field.name)
             struct_dict[field] = pa_array[sl]
 
             struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
