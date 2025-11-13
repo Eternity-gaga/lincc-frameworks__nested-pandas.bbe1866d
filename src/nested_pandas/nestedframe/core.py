@@ -909,10 +909,6 @@ class NestedFrame(pd.DataFrame):
         # Parse through the initial args to determine the columns to apply the function to
         requested_columns = []
         for arg in args:
-            # Stop when we reach an argument that is not a valid column, as we assume
-            # that the remaining args are extra arguments to the function
-            if not isinstance(arg, str):
-                break
             components = self._parse_hierarchical_components(arg)
             if not self._is_known_column(components):
                 break
