@@ -404,10 +404,30 @@ class NestedExtensionArray(ExtensionArray):
         return repr
 
     @classmethod
-    def _concat_same_type(cls, to_concat: Sequence[Self]) -> Self:  # type: ignore[name-defined] # noqa: F821
-        chunks = [chunk for array in to_concat for chunk in array._chunked_array.iterchunks()]
-        pa_array = pa.chunked_array(chunks)
-        return cls(pa_array)
+    def _concat_same_type(cls, to_concat: Sequence[Self]) ->Self:
+        """Concatenate multiple NestedExtensionArrays into one.
+
+        Parameters
+        ----------
+        to_concat : Sequence[NestedExtensionArray]
+            Sequence of NestedExtensionArrays to concatenate.
+
+        Returns
+        -------
+        NestedExtensionArray
+            The concatenated array.
+        """
+        if not to_concat:
+            return cls(pa.chunked_array([], type=pa.struct([])), validate=False)
+    
+        # Get all chunks from all arrays
+        chunks = []
+        for array in to_concat:
+            chunks.extend(array._chunked_array.iterchunks())
+    
+        # Combine all chunks into a single chunked array
+        combined = pa.chunked_array(chunks)
+        return cls(combined, validate=False)
 
     def equals(self, other) -> bool:
         """
