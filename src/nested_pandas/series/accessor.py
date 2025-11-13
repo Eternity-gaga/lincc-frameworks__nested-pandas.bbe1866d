@@ -74,7 +74,7 @@ class NestSeriesAccessor(Mapping):
 
         return pd.DataFrame(list_series)
 
-    def to_flat(self, fields: list[str] | None = None) -> pd.DataFrame:
+    def to_flat(self, fields: None | list[str] = None) -> pd.DataFrame:
         """Convert nested series into dataframe of flat arrays
 
         Parameters
