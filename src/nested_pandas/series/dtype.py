@@ -81,13 +81,6 @@ class NestedDtype(ExtensionDtype):
 
         fields = {}
         for field_string in field_strings:
-            try:
-                field_name, field_type = field_string.split(": ", maxsplit=1)
-            except ValueError as e:
-                raise TypeError(
-                    "Not a valid nested type string, expected 'nested<x: [type], ...>', got invalid field "
-                    f"string '{field_string}'"
-                ) from e
             if not field_type.startswith("[") or not field_type.endswith("]"):
                 raise TypeError(
                     "Not a valid nested type string, expected 'nested<x: [type], ...>', got invalid field "
