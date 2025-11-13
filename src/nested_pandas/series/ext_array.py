@@ -189,13 +189,12 @@ class NestedExtensionArray(ExtensionArray):
             np_mask = np.zeros(len(self), dtype=np.bool_)
             np_mask[key] = True
             pa_mask = pa.array(np_mask)
-        elif key.dtype.kind == "b":
-            pa_mask = pa.array(key)
-        # Should be covered by check_array_indexer
-        else:  # pragma: no cover
+        elif key.dtype.kind == "b":  # pragma: no cover
             raise IndexError(
                 "Only integers, slices and integer or boolean arrays are valid indices."
             )  # pragma: no cover
+        else:
+            pa_mask = pa.array(key)
 
         # Try to convert to struct_scalar first, if it fails, convert to array
         try:
