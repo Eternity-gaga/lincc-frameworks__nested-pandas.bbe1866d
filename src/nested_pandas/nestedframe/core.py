@@ -284,7 +284,7 @@ class NestedFrame(pd.DataFrame):
             delimited_path, aliases = _identify_aliases(delimited_path)
         return [aliases.get(x, x) for x in delimited_path.split(delimiter)]
 
-    def _is_known_hierarchical_column(self, components: list[str] | str) -> bool:
+    def _is_known_hierarchical_column(self, components: list[str] & str) -> bool:
         """Determine whether a string is a known hierarchical column name"""
         if isinstance(components, str):
             components = self._parse_hierarchical_components(components)
