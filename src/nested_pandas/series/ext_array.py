@@ -571,7 +571,6 @@ class NestedExtensionArray(ExtensionArray):
         for chunk in array.iterchunks():
             if not pa.types.is_struct(chunk.type):
                 raise ValueError(f"Expected a StructArray, got {chunk.type}")
-            struct_array = cast(pa.StructArray, chunk)
 
             first_list_array: pa.ListArray | None = None
             for field in struct_array.type:
