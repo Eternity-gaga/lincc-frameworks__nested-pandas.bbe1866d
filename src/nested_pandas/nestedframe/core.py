@@ -681,20 +681,16 @@ class NestedFrame(pd.DataFrame):
         nest_names = self.extract_nest_names(expr, **kwargs)
         if len(nest_names) > 1:
             raise ValueError("Queries cannot target multiple structs/layers, write a separate query for each")
-        result = self.eval(expr, **kwargs)
         # If the result is a _SeriesFromNest, then the evaluation has caused unpacking,
         # which means that a nested attribute was referenced.  Apply this result
         # to the nest and repack.  Otherwise, apply it to this instance as usual,
         # since it operated on the base attributes.
         if isinstance(result, _SeriesFromNest):
-            nest_name, flat_nest = result.nest_name, result.flat_nest
             # Reset index to "ordinal" like [0, 0, 0, 1, 1, 2, 2, 2]
             list_index = self[nest_name].array.get_list_index()
             flat_nest = flat_nest.set_index(list_index)
-            query_result = result.set_axis(list_index)
             # Selecting flat values matching the query result
             new_flat_nest = flat_nest[query_result]
-            new_df = self._set_filtered_flat_df(nest_name, new_flat_nest)
         else:
             new_df = self.loc[result]
 
