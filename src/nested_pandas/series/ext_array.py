@@ -140,24 +140,8 @@ class NestedExtensionArray(ExtensionArray):
     def __getitem__(self, item):
         item = check_array_indexer(self, item)
 
-        if isinstance(item, np.ndarray):
-            if len(item) == 0:
-                return type(self)(pa.chunked_array([], type=self._chunked_array.type), validate=False)
-            pa_item = pa.array(item)
-            if item.dtype.kind in "iu":
-                return type(self)(self._chunked_array.take(pa_item), validate=False)
-            if item.dtype.kind == "b":
-                return type(self)(self._chunked_array.filter(pa_item), validate=False)
-            # It should be covered by check_array_indexer above
-            raise IndexError(
-                "Only integers, slices and integer or " "boolean arrays are valid indices."
-            )  # pragma: no cover
-
         if isinstance(item, tuple):
             item = unpack_tuple_and_ellipses(item)
-
-        if item is Ellipsis:
-            item = slice(None)
 
         scalar_or_array = self._chunked_array[item]
         if isinstance(scalar_or_array, pa.StructScalar):
