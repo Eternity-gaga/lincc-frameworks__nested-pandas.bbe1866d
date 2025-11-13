@@ -218,10 +218,6 @@ class NestedExtensionArray(ExtensionArray):
     def __len__(self) -> int:
         return len(self._chunked_array)
 
-    def __iter__(self) -> Iterator[pd.DataFrame]:
-        for value in self._chunked_array:
-            yield self._convert_struct_scalar_to_df(value, copy=False)
-
     # We do not implement it yet, because pa.compute.equal does not work for struct arrays
     # ArrowExtensionArray does not implement it for struct arrays neither
     def __eq__(self, other):
@@ -381,14 +377,6 @@ class NestedExtensionArray(ExtensionArray):
             indices_array[indices_array < 0] += len(self._chunked_array)
         return type(self)(self._chunked_array.take(indices_array))
 
-    def copy(self) -> Self:  # type: ignore[name-defined] # noqa: F821
-        """Return a copy of the extension array.
-
-        This implementation returns a shallow copy of the extension array,
-        because the underlying PyArrow array is immutable.
-        """
-        return type(self)(self._chunked_array, validate=False)
-
     def _formatter(self, boxed: bool = False) -> Callable[[Any], str | None]:
         # TODO: make formatted strings more pretty
         # https://github.com/lincc-frameworks/nested-pandas/issues/50
@@ -447,12 +435,6 @@ class NestedExtensionArray(ExtensionArray):
     def __array__(self, dtype=None):
         """Convert the extension array to a numpy array."""
         return self.to_numpy(dtype=dtype, copy=False)
-
-    # Adopted from ArrowExtensionArray
-    def __getstate__(self):
-        state = self.__dict__.copy()
-        state["_chunked_array"] = self._chunked_array.combine_chunks()
-        return state
 
     # Adopted from ArrowExtensionArray
     def __setstate__(self, state):
@@ -595,43 +577,6 @@ class NestedExtensionArray(ExtensionArray):
     def to_arrow_ext_array(self) -> ArrowExtensionArray:
         """Convert the extension array to pandas' ArrowExtensionArray"""
         return ArrowExtensionArray(self._chunked_array)
-
-    def _replace_chunked_array(self, pa_array: pa.ChunkedArray, *, validate: bool) -> None:
-        if validate:
-            self._validate(pa_array)
-        self._chunked_array = pa_array
-        self._dtype = NestedDtype(pa_array.chunk(0).type)
-
-    @property
-    def list_offsets(self) -> pa.Array:
-        """The list offsets of the field arrays.
-
-        It is a chunk array of list offsets of the first field array.
-        (Since all fields are validated to have the same offsets.)
-
-        Returns
-        -------
-        pa.ChunkedArray
-            The list offsets of the field arrays.
-        """
-        # Quick and cheap path for a single chunk
-        if self._chunked_array.num_chunks == 1:
-            struct_array = cast(pa.StructArray, self._chunked_array.chunk(0))
-            return cast(pa.ListArray, struct_array.field(0)).offsets
-
-        chunks = []
-        # The offset of the current chunk in the flat array.
-        # Offset arrays use int32 type, so we cast to it
-        chunk_offset = pa.scalar(0, type=pa.int32())
-        for chunk in self._chunked_array.iterchunks():
-            list_array = cast(pa.ListArray, chunk.field(0))
-            if chunk_offset.equals(pa.scalar(0, type=pa.int32())):
-                offsets = list_array.offsets
-            else:
-                offsets = pa.compute.add(list_array.offsets[1:], chunk_offset)
-            chunks.append(offsets)
-            chunk_offset = offsets[-1]
-        return pa.concat_arrays(chunks)
 
     @property
     def field_names(self) -> list[str]:
@@ -817,34 +762,3 @@ class NestedExtensionArray(ExtensionArray):
         chunked_array = pa.chunked_array(chunks)
 
         self._replace_chunked_array(chunked_array, validate=True)
-
-    def pop_fields(self, fields: Iterable[str]):
-        """Delete fields from the struct array
-
-        Note that at least one field must be left in the struct array.
-
-        Parameters
-        ----------
-        fields : iterable of str
-            The names of the fields to delete.
-        """
-        fields = frozenset(fields)
-
-        if not fields.issubset(self.field_names):
-            raise ValueError(f"Some fields are not found, given: {fields}, available: {self.field_names}")
-
-        if len(self.field_names) - len(fields) == 0:
-            raise ValueError("Cannot delete all fields")
-
-        chunks = []
-        for chunk in self._chunked_array.iterchunks():
-            chunk = cast(pa.StructArray, chunk)
-            struct_dict = {}
-            for pa_field in chunk.type:
-                if pa_field.name not in fields:
-                    struct_dict[pa_field.name] = chunk.field(pa_field.name)
-            struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
-            chunks.append(struct_array)
-        pa_array = pa.chunked_array(chunks)
-
-        self._replace_chunked_array(pa_array, validate=False)
