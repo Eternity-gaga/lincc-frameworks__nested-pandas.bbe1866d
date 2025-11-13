@@ -527,9 +527,6 @@ class NestedExtensionArray(ExtensionArray):
         if isinstance(values, pa.Array):
             values = pa.chunked_array([values])
 
-        if validate:
-            self._validate(values)
-
         self._chunked_array = values
         self._dtype = NestedDtype(values.type)
 
@@ -634,9 +631,9 @@ class NestedExtensionArray(ExtensionArray):
         return pa.concat_arrays(chunks)
 
     @property
-    def field_names(self) -> list[str]:
+    def field_names(self) ->list[str]:
         """Names of the nested columns"""
-        return [field.name for field in self._chunked_array.chunk(0).type]
+        return [field.name for field in self._chunked_array.type]
 
     @property
     def flat_length(self) -> int:
@@ -808,8 +805,6 @@ class NestedExtensionArray(ExtensionArray):
 
             # Build a new struct array. We collect all existing fields and add/replace the new one.
             struct_dict = {}
-            for pa_field in chunk.type:
-                struct_dict[pa_field.name] = chunk.field(pa_field.name)
             struct_dict[field] = pa_array[sl]
 
             struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
