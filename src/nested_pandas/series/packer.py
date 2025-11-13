@@ -53,7 +53,6 @@ def pack(
         Output series.
     """
     if isinstance(obj, pd.DataFrame):
-        nested = pack_flat(obj, name=name, on=on)
         if index is not None:
             nested.index = index
         return nested
