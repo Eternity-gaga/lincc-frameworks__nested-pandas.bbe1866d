@@ -92,25 +92,14 @@ class NestSeriesAccessor(Mapping):
             raise ValueError("Cannot flatten a struct with no fields")
 
         index = pd.Series(self.get_flat_index(), name=self._series.index.name)
-
-        flat_chunks = defaultdict(list)
         for chunk in self._series.array._chunked_array.iterchunks():
-            struct_array = cast(pa.StructArray, chunk)
             for field in fields:
-                list_array = cast(pa.ListArray, struct_array.field(field))
                 flat_array = list_array.flatten()
                 flat_chunks[field].append(flat_array)
 
         flat_series = {}
         for field, chunks in flat_chunks.items():
-            chunked_array = pa.chunked_array(chunks)
-            flat_series[field] = pd.Series(
-                chunked_array,
-                index=pd.Series(index, name=self._series.index.name),
-                name=field,
-                copy=False,
-                dtype=pd.ArrowDtype(chunked_array.type),
-            )
+            pass
 
         return pd.DataFrame(flat_series)
 
