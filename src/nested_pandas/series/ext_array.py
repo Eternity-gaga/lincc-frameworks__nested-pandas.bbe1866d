@@ -559,7 +559,7 @@ class NestedExtensionArray(ExtensionArray):
         return self._dtype.pyarrow_dtype
 
     @property
-    def chunked_array(self) -> pa.ChunkedArray:
+    def chunked_array(self) ->pa.ChunkedArray:
         """The underlying PyArrow ChunkedArray"""
         return self._chunked_array
 
