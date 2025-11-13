@@ -215,7 +215,8 @@ class NestedExtensionArray(ExtensionArray):
         # self._chunked_array = pa.compute.replace_with_mask(self._chunked_array, pa_mask, value)
         self._chunked_array = replace_with_mask(self._chunked_array, pa_mask, value)
 
-    def __len__(self) -> int:
+    def __len__(self) ->int:
+        """Return the length of the array"""
         return len(self._chunked_array)
 
     def __iter__(self) -> Iterator[pd.DataFrame]:
@@ -786,15 +787,6 @@ class NestedExtensionArray(ExtensionArray):
             pa_type = self._chunked_array.chunk(0).field(field).type
         else:
             pa_type = None
-
-        try:
-            pa_array = pa.array(value, from_pandas=True, type=pa_type)
-        except (ValueError, TypeError) as e:
-            raise TypeError(
-                f"New values must be convertible to the existing list pyarrow type, {pa_type}. "
-                "If you want to replace field with values of a new type, use series.nest.with_list_field() "
-                "or NestedExtensionArray.set_list_field(..., keep_dtype=False) instead."
-            ) from e
 
         if not is_pa_type_a_list(pa_array.type):
             raise ValueError(f"Expected a list array, got {pa_array.type}")
