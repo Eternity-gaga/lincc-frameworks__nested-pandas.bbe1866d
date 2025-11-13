@@ -22,14 +22,9 @@ __all__ = ["pack", "pack_flat", "pack_lists", "pack_seq"]
 N_ROWS_INFER_DTYPE = 1000
 
 
-def pack(
-    obj,
-    name: str | None = None,
-    *,
-    index=None,
-    on: None | str | list[str] = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
-) -> pd.Series:
+def pack(obj, name: (str | None)=None, *, index=None, on: (None | str |
+    list[str])=None, dtype: (NestedDtype | pd.ArrowDtype | pa.DataType |
+    None)=None) ->pd.Series:
     """Pack a "flat" dataframe or a sequence of dataframes into a "nested" series.
 
     Parameters
@@ -53,11 +48,12 @@ def pack(
         Output series.
     """
     if isinstance(obj, pd.DataFrame):
-        nested = pack_flat(obj, name=name, on=on)
+        series = pack_flat(obj, name=name, on=on)
         if index is not None:
-            nested.index = index
-        return nested
-    return pack_seq(obj, name=name, index=index, dtype=dtype)
+            series.index = index
+        return series
+    else:
+        return pack_seq(obj, name=name, index=index, dtype=dtype)
 
 
 def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | str | list[str] = None) -> pd.Series:
@@ -98,13 +94,9 @@ def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | str | lis
     return pack_sorted_df_into_struct(sorted_flat, name=name)
 
 
-def pack_seq(
-    sequence: Sequence,
-    name: str | None = None,
-    *,
-    index: object = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
-) -> pd.Series:
+def pack_seq(sequence: Sequence, name: (str | None)=None, *, index: object=
+    None, dtype: (NestedDtype | pd.ArrowDtype | pa.DataType | None)=None
+    ) ->pd.Series:
     """Pack a sequence of "flat" dataframes into a "nested" series.
 
     Parameters
@@ -124,14 +116,37 @@ def pack_seq(
     pd.Series
         Output series.
     """
-    if isinstance(sequence, pd.Series):
-        if index is None:
-            index = sequence.index
-        if name is None:
-            name = sequence.name
-
-    ext_array = NestedExtensionArray.from_sequence(sequence, dtype=dtype)
-    series = pd.Series(ext_array, index=index, name=name, copy=False)
+    # Convert sequence to list for easier handling
+    sequence = list(sequence)
+    
+    # If dtype is not provided, infer it from the first non-missing dataframe
+    if dtype is None:
+        for item in sequence:
+            if item is not None and not pd.isna(item):
+                if isinstance(item, pd.DataFrame):
+                    # Get the arrow type from the first non-missing dataframe
+                    dtype = NestedDtype.from_fields(item.dtypes)
+                break
+    
+    # Create an array of struct scalars from the sequence
+    struct_scalars = []
+    for item in sequence:
+        if item is None or pd.isna(item):
+            struct_scalars.append(None)
+        elif isinstance(item, pd.DataFrame):
+            # Convert dataframe to struct scalar
+            struct_data = {col: pa.array(item[col]) for col in item.columns}
+            struct_scalars.append(pa.StructScalar.from_dict(struct_data))
+        else:
+            # Assume it's already a struct scalar or convertible to one
+            struct_scalars.append(item)
+    
+    # Create the extension array
+    ext_array = NestedExtensionArray(pa.array(struct_scalars, type=dtype.storage_type if dtype else None))
+    
+    # Create the series
+    series = pd.Series(ext_array, index=index, name=name)
+    
     return series
 
 
@@ -163,7 +178,7 @@ def pack_sorted_df_into_struct(df: pd.DataFrame, name: str | None = None) -> pd.
     return pack_lists(packed_df, name=name, validate=False)
 
 
-def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = True) -> pd.Series:
+def pack_lists(df: pd.DataFrame, name: None | str = None, *, validate: bool = True) -> pd.Series:
     """Make a series of arrow structures from a dataframe with nested arrays.
 
     For the input dataframe with repeated indexes, make a pandas.Series,
