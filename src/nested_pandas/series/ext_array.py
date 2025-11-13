@@ -65,20 +65,34 @@ def to_pyarrow_dtype(dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None) ->
     return None
 
 
-def replace_with_mask(array: pa.ChunkedArray, mask: pa.BooleanArray, value: pa.Array) -> pa.ChunkedArray:
+def replace_with_mask(array: pa.ChunkedArray, mask: pa.BooleanArray, value:
+    pa.Array) ->pa.ChunkedArray:
     """Replace the elements of the array with the value where the mask is True"""
-    # TODO: performance optimization
-    # https://github.com/lincc-frameworks/nested-pandas/issues/52
-
-    # If mask is [False, True, False, True], mask_cumsum will be [0, 1, 1, 2]
-    # So we put value items to the right positions in broadcast_value, while duplicate some other items for
-    # the positions where mask is False.
-    mask_cumsum = pa.compute.cumulative_sum(mask.cast(pa.int32()))
-    value_index = pa.compute.subtract(mask_cumsum, 1)
-    value_index = pa.compute.if_else(pa.compute.less(value_index, 0), 0, value_index)
-
-    broadcast_value = value.take(value_index)
-    return pa.compute.if_else(mask, broadcast_value, array)
+    # Convert mask to numpy array for easier processing
+    mask_np = mask.to_numpy()
+    
+    # Split the value array into chunks matching the input array's chunks
+    value_chunks = []
+    offset = 0
+    for chunk in array.iterchunks():
+        chunk_length = len(chunk)
+        value_chunks.append(value.slice(offset, chunk_length))
+        offset += chunk_length
+    
+    # Process each chunk
+    result_chunks = []
+    for chunk, value_chunk, chunk_mask in zip(array.iterchunks(), value_chunks, 
+                                            np.split(mask_np, np.cumsum([len(c) for c in array.iterchunks()][:-1]))):
+        # Create a new array where we replace values where mask is True
+        new_chunk = []
+        for i in range(len(chunk)):
+            if chunk_mask[i]:
+                new_chunk.append(value_chunk[i])
+            else:
+                new_chunk.append(chunk[i])
+        result_chunks.append(pa.array(new_chunk, type=array.type))
+    
+    return pa.chunked_array(result_chunks)
 
 
 def convert_df_to_pa_scalar(df: pd.DataFrame, *, pa_type: pa.DataType | None) -> pa.Scalar:
