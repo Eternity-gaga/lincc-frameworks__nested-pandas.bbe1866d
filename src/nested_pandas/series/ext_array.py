@@ -446,7 +446,19 @@ class NestedExtensionArray(ExtensionArray):
 
     def __array__(self, dtype=None):
         """Convert the extension array to a numpy array."""
-        return self.to_numpy(dtype=dtype, copy=False)
+        if dtype is not None and dtype != object:
+            raise ValueError(
+                f"NestedExtensionArray can only be converted to numpy array with dtype=object, got {dtype}"
+            )
+    
+        # Create empty object array
+        result = np.empty(len(self), dtype=object)
+    
+        # Convert each element to DataFrame
+        for i, value in enumerate(self._chunked_array):
+            result[i] = self._convert_struct_scalar_to_df(value, copy=False)
+    
+        return result
 
     # Adopted from ArrowExtensionArray
     def __getstate__(self):
