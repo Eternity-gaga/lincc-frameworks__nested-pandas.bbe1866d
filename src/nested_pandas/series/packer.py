@@ -127,8 +127,6 @@ def pack_seq(
     if isinstance(sequence, pd.Series):
         if index is None:
             index = sequence.index
-        if name is None:
-            name = sequence.name
 
     ext_array = NestedExtensionArray.from_sequence(sequence, dtype=dtype)
     series = pd.Series(ext_array, index=index, name=name, copy=False)
