@@ -88,8 +88,6 @@ class NestSeriesAccessor(Mapping):
             Dataframe of flat arrays.
         """
         fields = fields if fields is not None else list(self._series.array.field_names)
-        if len(fields) == 0:
-            raise ValueError("Cannot flatten a struct with no fields")
 
         index = pd.Series(self.get_flat_index(), name=self._series.index.name)
 
