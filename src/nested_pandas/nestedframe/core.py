@@ -588,38 +588,36 @@ class NestedFrame(pd.DataFrame):
         self._aliases = None
         return answer
 
-    def extract_nest_names(
-        self,
-        expr: str,
-        local_dict=None,
-        global_dict=None,
-        resolvers=(),
-        level: int = 0,
-        target=None,
-        **kwargs,
-    ) -> set[str]:
+    def extract_nest_names(self, expr: str, local_dict=None, global_dict=None,
+        resolvers=(), level: int=0, target=None, **kwargs) ->set[str]:
         """
         Given a string expression, parse it and visit the resulting expression tree,
         surfacing the nesting types.  The purpose is to identify expressions that attempt
         to mix base and nested columns, or columns from two different nests.
         """
-        index_resolvers = self._get_index_resolvers()
-        column_resolvers = self._get_cleaned_column_resolvers()
-        resolvers = resolvers + (_NestResolver(self), column_resolvers, index_resolvers)
-        # Parser needs to be the "nested-pandas" parser.
-        # We also need the same variable context that eval() will have, so that
-        # backtick-quoted names are substituted as expected.
-        env = ensure_scope(
-            level + 1,
-            global_dict=global_dict,
-            local_dict=local_dict,
-            resolvers=resolvers,
-            target=target,
-        )
-        parsed_expr = Expr(expr, parser="nested-pandas", env=env)
-        expr_tree = parsed_expr.terms
-        separable = _subexprs_by_nest([], expr_tree)
-        return set(separable.keys())
+        nest_names = set()
+    
+        # Parse the expression into an AST
+        tree = ast.parse(expr, mode='eval')
+    
+        # Define a visitor to collect nested column names
+        class Visitor(ast.NodeVisitor):
+            def visit_Attribute(self, node):
+                # Check for attribute access patterns (x.y)
+                if isinstance(node.value, ast.Name):
+                    # Check if this matches a known nested column pattern
+                    components = self._parse_hierarchical_components(f"{node.value.id}.{node.attr}")
+                    if len(components) >= 2 and components[0] in self.nested_columns:
+                        nest_names.add(components[0])
+                self.generic_visit(node)
+    
+        # Create visitor instance and walk the AST
+        visitor = Visitor()
+        visitor._parse_hierarchical_components = self._parse_hierarchical_components
+        visitor.nested_columns = self.nested_columns
+        visitor.visit(tree)
+    
+        return nest_names
 
     def query(self, expr: str, *, inplace: bool = False, **kwargs) -> NestedFrame | None:
         """
