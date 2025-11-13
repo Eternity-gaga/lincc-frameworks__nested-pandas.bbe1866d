@@ -732,14 +732,10 @@ class NestedFrame(pd.DataFrame):
                 if "." not in col:
                     subset_target.append("base")
                 else:
-                    layer, col = col.split(".")
                     if layer in nested_cols:
                         subset_target.append(layer)
                     else:
                         raise ValueError(f"layer '{layer}' not found in the base columns")
-
-            # Check for 1 target
-            subset_target = np.unique(subset_target)
             if len(subset_target) > 1:  # prohibit multi-target operations
                 raise ValueError(
                     f"Targeted multiple nested structures ({subset_target}), write one command per target dataframe"  # noqa
