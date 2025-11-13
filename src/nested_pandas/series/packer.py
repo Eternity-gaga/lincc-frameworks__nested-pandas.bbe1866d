@@ -199,16 +199,7 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
     # When series is converted to pa.array it may be both Array and ChunkedArray
     # We convert it to chunked for the sake of consistency
     pa_arrays_maybe_chunked = {column: pa.array(df[column]) for column in df.columns}
-    pa_chunked_arrays = {
-        column: arr if isinstance(arr, pa.ChunkedArray) else pa.chunked_array([arr])
-        for column, arr in pa_arrays_maybe_chunked.items()
-    }
-
-    # If all chunk arrays have the same chunk lengths, we can build a chunked struct array with no
-    # data copying.
-    chunk_lengths = pa.array([[len(chunk) for chunk in arr.chunks] for arr in pa_chunked_arrays.values()])
     if all(chunk_length == chunk_lengths[0] for chunk_length in chunk_lengths):
-        chunks = []
         numpy_chunks = next(iter(pa_chunked_arrays.values())).num_chunks
         for i in range(numpy_chunks):
             chunks.append(
@@ -217,7 +208,6 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
                     names=pa_chunked_arrays.keys(),
                 )
             )
-        struct_array = pa.chunked_array(chunks)
     else:  # "flatten" the chunked arrays
         struct_array = pa.StructArray.from_arrays(
             [arr.combine_chunks() for arr in pa_chunked_arrays.values()],
@@ -263,9 +253,8 @@ def view_sorted_df_as_list_arrays(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def view_sorted_series_as_list_array(
-    series: pd.Series, offset: np.ndarray | None = None, unique_index: np.ndarray | None = None
-) -> pd.Series:
+def view_sorted_series_as_list_array(series: pd.Series, offset: (np.ndarray |
+    None)=None, unique_index: (np.ndarray | None)=None) ->pd.Series:
     """Make a nested array representation of a "flat" series.
 
     Parameters
@@ -285,31 +274,25 @@ def view_sorted_series_as_list_array(
         Output series, with unique indexes. It is a view over the input series,
         so it would mute the input series if modified.
     """
-    if not series.index.is_monotonic_increasing:
-        raise ValueError("The index of the input series must be sorted")
-
     if offset is None:
         offset = calculate_sorted_index_offsets(series.index)
+    
     if unique_index is None:
         unique_index = series.index[offset[:-1]]
-
-    # Input series may be represented by pyarrow.ChunkedArray, in this case pa.array(series) would fail
-    # with "TypeError: Cannot convert a 'ChunkedArray' to a 'ListArray'".
-    # https://github.com/lincc-frameworks/nested-pandas/issues/189
-    flat_array = pa.array(series, from_pandas=True)
-    if isinstance(flat_array, pa.ChunkedArray):
-        flat_array = flat_array.combine_chunks()
-    list_array = pa.ListArray.from_arrays(
-        offset,
-        flat_array,
-    )
-
+    
+    # Create list array by slicing between offsets
+    values = []
+    for i in range(len(offset) - 1):
+        start = offset[i]
+        end = offset[i + 1]
+        values.append(series.iloc[start:end].values)
+    
+    # Create new Series with the nested values and unique index
     return pd.Series(
-        list_array,
-        dtype=pd.ArrowDtype(list_array.type),
+        values,
         index=unique_index,
-        copy=False,
         name=series.name,
+        dtype=object  # Using object dtype to store lists
     )
 
 
