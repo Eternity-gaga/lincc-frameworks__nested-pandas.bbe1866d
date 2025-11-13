@@ -53,10 +53,7 @@ class NestSeriesAccessor(Mapping):
         fields = fields if fields is not None else list(self._series.array.field_names)
         if len(fields) == 0:
             raise ValueError("Cannot convert a struct with no fields to lists")
-
-        list_chunks = defaultdict(list)
         for chunk in self._series.array._chunked_array.iterchunks():
-            struct_array = cast(pa.StructArray, chunk)
             for field in fields:
                 list_array = cast(pa.ListArray, struct_array.field(field))
                 list_chunks[field].append(list_array)
