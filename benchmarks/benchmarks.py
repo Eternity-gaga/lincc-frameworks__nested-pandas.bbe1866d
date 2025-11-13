@@ -164,20 +164,25 @@ class NestedFrameReduce:
 
 class NestedFrameQuery:
     """Benchmark the NestedFrame.query function"""
-
     n_base = 100
     n_nested = 1000
     nf = NestedFrame
 
     def setup(self):
         """Set up the benchmark environment"""
+        # Generate test data similar to other benchmarks
         self.nf = datasets.generate_data(self.n_base, self.n_nested)
+        # Add some additional columns for more interesting queries
+        self.nf["base_value"] = np.random.random(self.n_base)
+        self.nf["nested"]["nested_value"] = np.random.random(self.n_nested * self.n_base)
 
     def run(self):
         """Run the benchmark."""
-
-        # Apply nested layer query
-        self.nf = self.nf.query("nested.band == 'g'")
+        # Perform two representative queries:
+        # 1. Query on base columns
+        self.nf.query("base_value > 0.5")
+        # 2. Query on nested columns
+        self.nf.query("nested.nested_value < 0.3")
 
     def time_run(self):
         """Benchmark the runtime of applying the two queries"""
