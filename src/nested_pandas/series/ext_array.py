@@ -482,24 +482,7 @@ class NestedExtensionArray(ExtensionArray):
         elif isinstance(value, (pa.Array, pa.ChunkedArray)):
             pa_array = value
         else:
-            try:
-                pa_array = pa.array(value, type=pa_type)
-            except (ValueError, TypeError, KeyError):
-                scalars: list[pa.Scalar] = []
-                for v in value:
-                    # If pa_type is not specified, then cast to the first non-null type
-                    if pa_type is None and len(scalars) > 0 and not isinstance(scalars[-1], pa.NullScalar):
-                        pa_type = scalars[-1].type
-                    scalars.append(cls._box_pa_scalar(v, pa_type=pa_type))
-                # We recast the scalars to the specified type.
-                # Logically, we should 1) have `pa_type is not None` here,
-                # 2) only "head" null-scalars to be not cast to the specified type.
-                # However, we just cast everything to the specified type here.
-                if pa_type is None:
-                    pa_type = scalars[-1].type
-                scalars = [s.cast(pa_type) for s in scalars]
-                pa_array = pa.array(scalars)
-                # We already copied the data into scalars
+            pass
 
         # We always cast - even if the type is the same, it does not hurt
         # If the type is different the result may still be a view, so we do not set copy=False
