@@ -286,29 +286,43 @@ class NestedExtensionArray(ExtensionArray):
         return self._chunked_array.null_count > 0
 
     # We do not implement it yet, neither ArrowExtensionArray does for struct arrays
-    def interpolate(
-        self,
-        *,
-        method: InterpolateOptions,
-        axis: int,
-        index: Index,
-        limit,
-        limit_direction,
-        limit_area,
-        copy: bool,
-        **kwargs,
-    ) -> Self:  # type: ignore[name-defined] # noqa: F821
-        """Interpolate missing values, not implemented yet."""
-        super().interpolate(
-            method=method,
-            axis=axis,
-            index=index,
-            limit=limit,
-            limit_direction=limit_direction,
-            limit_area=limit_area,
-            copy=copy,
-            **kwargs,
-        )
+    def interpolate(self, *, method: InterpolateOptions, axis: int, index:
+        Index, limit, limit_direction, limit_area, copy: bool, **kwargs) ->Self:
+        """Interpolate missing values in the nested array.
+    
+        Currently not implemented for nested arrays. This functionality may be added
+        in future versions.
+    
+        Parameters
+        ----------
+        method : InterpolateOptions
+            Interpolation method to use
+        axis : int
+            Axis along which to interpolate
+        index : Index
+            Index values to use for interpolation
+        limit : int
+            Maximum number of consecutive NaNs to fill
+        limit_direction : str
+            Direction to fill if limit is specified
+        limit_area : str
+            Restrict filling to inside or outside values
+        copy : bool
+            If True, ensure a copy is made
+        **kwargs
+            Additional keyword arguments
+        
+        Returns
+        -------
+        NestedExtensionArray
+            Returns self as interpolation is not yet implemented
+        
+        Raises
+        ------
+        NotImplementedError
+            Always raised as this functionality is not yet implemented
+        """
+        raise NotImplementedError("Interpolation is not yet implemented for nested arrays")
 
     def take(
         self,
