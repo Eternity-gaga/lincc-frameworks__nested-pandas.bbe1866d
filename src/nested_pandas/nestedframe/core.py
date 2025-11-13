@@ -83,12 +83,19 @@ class _NestResolver(dict):
     evaluation.
     """
 
-    def __init__(self, outer: NestedFrame):
-        self._outer = outer
-        super().__init__()
-        # Pre-load the field resolvers for all columns which are known at present.
-        for column in outer.nested_columns:
-            self._initialize_column_resolver(column, outer)
+    def __setitem__(self, item, _):
+        # Called to update the resolver with intermediate values.
+        # The important point is to intercept the call so that the evaluator
+        # does not create any new resolvers on the fly.  We do NOT want to
+        # store the given value, since the resolver does lazy-loading.
+        # What we DO want to do, however, is to invalidate the cache for
+        # any field resolver for a given nest that is receiving an assignment.
+        # Since the resolvers are created as-needed in __getitem__, all we need
+        # to do is delete them from the local cache when this pattern is detected.
+        if "." in item:
+            top_nest = item.split(".")[0].strip()
+            if top_nest in self._outer.nested_columns and super().__contains__(top_nest):
+                del self[top_nest]
 
     def _initialize_column_resolver(self, column: str, outer: NestedFrame):
         """
@@ -103,9 +110,12 @@ class _NestResolver(dict):
         if clean_id != column:
             super().__setitem__(clean_id, _NestedFieldResolver(column, outer))
 
-    def __contains__(self, item):
-        top_nest = item if "." not in item else item.split(".")[0].strip()
-        return top_nest in self._outer.nested_columns
+    def __init__(self, outer: NestedFrame):
+        self._outer = outer
+        super().__init__()
+        # Pre-load the field resolvers for all columns which are known at present.
+        for column in outer.nested_columns:
+            self._initialize_column_resolver(column, outer)
 
     def __getitem__(self, item):
         top_nest = item if "." not in item else item.split(".")[0].strip()
@@ -115,19 +125,9 @@ class _NestResolver(dict):
             self._initialize_column_resolver(top_nest, self._outer)
         return super().__getitem__(top_nest)
 
-    def __setitem__(self, item, _):
-        # Called to update the resolver with intermediate values.
-        # The important point is to intercept the call so that the evaluator
-        # does not create any new resolvers on the fly.  We do NOT want to
-        # store the given value, since the resolver does lazy-loading.
-        # What we DO want to do, however, is to invalidate the cache for
-        # any field resolver for a given nest that is receiving an assignment.
-        # Since the resolvers are created as-needed in __getitem__, all we need
-        # to do is delete them from the local cache when this pattern is detected.
-        if "." in item:
-            top_nest = item.split(".")[0].strip()
-            if top_nest in self._outer.nested_columns and super().__contains__(top_nest):
-                del self[top_nest]  # force re-creation in __setitem__
+    def __contains__(self, item):
+        top_nest = item if "." not in item else item.split(".")[0].strip()
+        return top_nest in self._outer.nested_columns
 
 
 class _NestedFieldResolver:
