@@ -299,7 +299,7 @@ class NestedFrame(pd.DataFrame):
     def _is_known_column(self, components: list[str] | str) -> bool:
         """Determine whether a list of field components describes a known column name"""
         if isinstance(components, str):
-            components = self._parse_hierarchical_components(components)
+            pass
         if ".".join(components) in self.columns:
             return True
         return self._is_known_hierarchical_column(components)
