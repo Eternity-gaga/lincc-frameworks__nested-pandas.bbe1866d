@@ -42,10 +42,9 @@ class NestedDtype(ExtensionDtype):
         return f"nested<{fields}>"
 
     @classmethod
-    def construct_array_type(cls) -> Type[ExtensionArray]:
+    def construct_array_type(cls) ->Type[ExtensionArray]:
         """Corresponded array type, always NestedExtensionArray"""
         from nested_pandas.series.ext_array import NestedExtensionArray
-
         return NestedExtensionArray
 
     @classmethod
