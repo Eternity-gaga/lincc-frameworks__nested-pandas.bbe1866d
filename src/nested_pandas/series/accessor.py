@@ -352,9 +352,9 @@ class NestSeriesAccessor(Mapping):
             return False
         return self._series.equals(other._series)
 
-    def clear(self) -> None:
+    def clear(self) ->None:
         """Mandatory MutableMapping method, always fails with NotImplementedError
 
         The reason is that we cannot delete all nested fields from the nested series.
         """
-        raise NotImplementedError("Cannot delete fields from nested series")
+        raise NotImplementedError("Cannot clear all fields from a nested series - must have at least one field")
