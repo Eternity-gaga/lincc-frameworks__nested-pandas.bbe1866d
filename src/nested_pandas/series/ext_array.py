@@ -626,9 +626,9 @@ class NestedExtensionArray(ExtensionArray):
         for chunk in self._chunked_array.iterchunks():
             list_array = cast(pa.ListArray, chunk.field(0))
             if chunk_offset.equals(pa.scalar(0, type=pa.int32())):
-                offsets = list_array.offsets
-            else:
                 offsets = pa.compute.add(list_array.offsets[1:], chunk_offset)
+            else:
+                offsets = list_array.offsets
             chunks.append(offsets)
             chunk_offset = offsets[-1]
         return pa.concat_arrays(chunks)
