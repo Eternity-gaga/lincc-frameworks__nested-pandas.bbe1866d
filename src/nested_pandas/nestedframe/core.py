@@ -333,33 +333,39 @@ class NestedFrame(pd.DataFrame):
 
     def __setitem__(self, key, value):
         """Adds custom __setitem__ behavior for nested columns"""
+        if not isinstance(key, str):
+            return super().__setitem__(key, value)
+
+        # Check if key is a base column
+        if key in self.columns:
+            return super().__setitem__(key, value)
+
         components = self._parse_hierarchical_components(key)
-        # Replacing or adding columns to a nested structure
-        # Allows statements like ndf["nested.t"] = ndf["nested.t"] - 5
-        # Or ndf["nested.base_t"] = ndf["nested.t"] - 5
-        # Performance note: This requires building a new nested structure
-        # TODO: Support assignment of a new column to an existing nested col from a list series
-        if self._is_known_hierarchical_column(components) or (
-            len(components) > 1 and components[0] in self.nested_columns
-        ):
-            if len(components) != 2:
-                raise ValueError(f"Only one level of nesting is supported; given {key}")
-            nested, field = components
-            new_nested_series = self[nested].nest.with_flat_field(field, value)
-            return super().__setitem__(nested, new_nested_series)
+        cleaned_key = ".".join(components)
+    
+        # One more check on the entirety of the key name in case backticks were used
+        if cleaned_key in self.columns:
+            return super().__setitem__(cleaned_key, value)
 
-        # Adding a new nested structure from a column
-        # Allows statements like ndf["new_nested.t"] = ndf["nested.t"] - 5
-        if len(components) > 1:
-            new_nested, field = components
-            if isinstance(value, pd.Series):
-                value.name = field
-                value = value.to_frame()
-            new_df = self.add_nested(value, name=new_nested)
-            self._update_inplace(new_df)
-            return None
-
-        return super().__setitem__(key, value)
+        # Handle nested column assignment
+        if self._is_known_hierarchical_column(components):
+            nested = components[0]
+            field = ".".join(components[1:])
+        
+            # Get flat representation of the nested column
+            flat_nest = self[nested].nest.to_flat()
+        
+            # Update the specified field
+            flat_nest[field] = value
+        
+            # Repack the updated flat representation
+            packed = pack_sorted_df_into_struct(flat_nest, name=nested)
+        
+            # Update the nested column
+            super().__setitem__(nested, packed)
+        else:
+            # If not a nested column, treat as a new base column
+            super().__setitem__(key, value)
 
     def add_nested(
         self,
