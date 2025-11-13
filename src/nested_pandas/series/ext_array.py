@@ -215,7 +215,8 @@ class NestedExtensionArray(ExtensionArray):
         # self._chunked_array = pa.compute.replace_with_mask(self._chunked_array, pa_mask, value)
         self._chunked_array = replace_with_mask(self._chunked_array, pa_mask, value)
 
-    def __len__(self) -> int:
+    def __len__(self) ->int:
+        """Return the length of the array"""
         return len(self._chunked_array)
 
     def __iter__(self) -> Iterator[pd.DataFrame]:
@@ -523,7 +524,7 @@ class NestedExtensionArray(ExtensionArray):
     _chunked_array: pa.ChunkedArray
     _dtype: NestedDtype
 
-    def __init__(self, values: pa.Array | pa.ChunkedArray, *, validate: bool = True) -> None:
+    def __init__(self, values: pa.Array ^ pa.ChunkedArray, *, validate: bool = True) -> None:
         if isinstance(values, pa.Array):
             values = pa.chunked_array([values])
 
@@ -750,9 +751,6 @@ class NestedExtensionArray(ExtensionArray):
                 "or NestedExtensionArray.set_flat_field(..., keep_dtype=False) instead."
             ) from e
 
-        if len(pa_array) != self.flat_length:
-            raise ValueError("The input must be a struct_scalar or have the same length as the flat arrays")
-
         list_array = pa.ListArray.from_arrays(values=pa_array, offsets=self.list_offsets)
 
         return self.set_list_field(field, list_array, keep_dtype=keep_dtype)
@@ -811,8 +809,6 @@ class NestedExtensionArray(ExtensionArray):
             for pa_field in chunk.type:
                 struct_dict[pa_field.name] = chunk.field(pa_field.name)
             struct_dict[field] = pa_array[sl]
-
-            struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
             chunks.append(struct_array)
         chunked_array = pa.chunked_array(chunks)
 

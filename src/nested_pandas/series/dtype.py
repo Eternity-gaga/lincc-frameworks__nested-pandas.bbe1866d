@@ -189,8 +189,9 @@ class NestedDtype(ExtensionDtype):
         return {field.name: field.type.value_type for field in self.pyarrow_dtype}
 
     @property
-    def field_names(self) -> list[str]:
+    def field_names(self) ->list[str]:
         """The list of field names of the nested type"""
+        """TODO: Implement this function"""
         return [field.name for field in self.pyarrow_dtype]
 
     @classmethod
