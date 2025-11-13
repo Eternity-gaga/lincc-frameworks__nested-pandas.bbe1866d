@@ -42,13 +42,6 @@ class NestedDtype(ExtensionDtype):
         return f"nested<{fields}>"
 
     @classmethod
-    def construct_array_type(cls) -> Type[ExtensionArray]:
-        """Corresponded array type, always NestedExtensionArray"""
-        from nested_pandas.series.ext_array import NestedExtensionArray
-
-        return NestedExtensionArray
-
-    @classmethod
     def construct_from_string(cls, string: str) -> Self:  # type: ignore[name-defined] # noqa: F821
         """Construct NestedDtype from a string representation.
 
@@ -134,9 +127,6 @@ class NestedDtype(ExtensionDtype):
     # Additional methods and attributes #
 
     pyarrow_dtype: pa.StructType
-
-    def __init__(self, pyarrow_dtype: pa.DataType) -> None:
-        self.pyarrow_dtype = self._validate_dtype(pyarrow_dtype)
 
     @classmethod
     def from_fields(cls, fields: Mapping[str, pa.DataType]) -> Self:  # type: ignore[name-defined] # noqa: F821
