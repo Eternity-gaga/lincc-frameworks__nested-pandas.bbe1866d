@@ -395,10 +395,12 @@ class NestedExtensionArray(ExtensionArray):
         if boxed:
 
             def box_formatter(value):
-                if value is pd.NA:
-                    return str(pd.NA)
-                scalar = convert_df_to_pa_scalar(value, pa_type=self._pyarrow_dtype)
-                return str(scalar.as_py())
+                """Format a value for display in a boxed context (e.g. DataFrame display)"""
+                if value is None or value is pd.NA:
+                    return str(value)
+                if isinstance(value, pd.DataFrame):
+                    return f"<Nested DataFrame: {value.shape[0]} rows × {value.shape[1]} cols>"
+                return str(value)
 
             return box_formatter
         return repr
