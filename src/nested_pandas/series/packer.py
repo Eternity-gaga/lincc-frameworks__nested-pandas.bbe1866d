@@ -24,11 +24,11 @@ N_ROWS_INFER_DTYPE = 1000
 
 def pack(
     obj,
-    name: str | None = None,
+    name: None | str = None,
     *,
     index=None,
-    on: None | str | list[str] = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
+    on: list[str] | None | str = None,
+    dtype: None | NestedDtype | pd.ArrowDtype | pa.DataType = None,
 ) -> pd.Series:
     """Pack a "flat" dataframe or a sequence of dataframes into a "nested" series.
 
@@ -90,9 +90,6 @@ def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | str | lis
     nested_pandas.series.dtype.NestedDtype : The dtype of the output series.
     nested_pandas.series.packer.pack_lists : Pack a dataframe of nested arrays.
     """
-
-    if on is not None:
-        df = df.set_index(on)
     # pandas knows when index is pre-sorted, so it would do nothing if it is already sorted
     sorted_flat = df.sort_index(kind="stable")
     return pack_sorted_df_into_struct(sorted_flat, name=name)
@@ -127,8 +124,6 @@ def pack_seq(
     if isinstance(sequence, pd.Series):
         if index is None:
             index = sequence.index
-        if name is None:
-            name = sequence.name
 
     ext_array = NestedExtensionArray.from_sequence(sequence, dtype=dtype)
     series = pd.Series(ext_array, index=index, name=name, copy=False)
@@ -207,22 +202,6 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
     # If all chunk arrays have the same chunk lengths, we can build a chunked struct array with no
     # data copying.
     chunk_lengths = pa.array([[len(chunk) for chunk in arr.chunks] for arr in pa_chunked_arrays.values()])
-    if all(chunk_length == chunk_lengths[0] for chunk_length in chunk_lengths):
-        chunks = []
-        numpy_chunks = next(iter(pa_chunked_arrays.values())).num_chunks
-        for i in range(numpy_chunks):
-            chunks.append(
-                pa.StructArray.from_arrays(
-                    [arr.chunk(i) for arr in pa_chunked_arrays.values()],
-                    names=pa_chunked_arrays.keys(),
-                )
-            )
-        struct_array = pa.chunked_array(chunks)
-    else:  # "flatten" the chunked arrays
-        struct_array = pa.StructArray.from_arrays(
-            [arr.combine_chunks() for arr in pa_chunked_arrays.values()],
-            names=pa_chunked_arrays.keys(),
-        )
 
     ext_array = NestedExtensionArray(struct_array, validate=validate)
     return pd.Series(
