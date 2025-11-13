@@ -230,12 +230,25 @@ class NestSeriesAccessor(Mapping):
             )
         return pack_sorted_df_into_struct(flat)
 
-    def get_flat_index(self) -> pd.Index:
+    def get_flat_index(self) ->pd.Index:
         """Index of the flat arrays"""
-        flat_index = np.repeat(self._series.index, np.diff(self._series.array.list_offsets))
-        # pd.Index supports np.repeat, so flat_index is the same type as self._series.index
-        flat_index = cast(pd.Index, flat_index)
-        return flat_index
+        """TODO: Implement this function"""
+        # Get the first field to determine lengths (all fields should have same lengths)
+        field = self._series.array.field_names[0]
+        index_values = []
+    
+        for chunk in self._series.array._chunked_array.iterchunks():
+            struct_array = cast(pa.StructArray, chunk)
+            list_array = cast(pa.ListArray, struct_array.field(field))
+            offsets = list_array.offsets.to_numpy()
+        
+            # For each parent index value, repeat it for each child element
+            for i in range(len(chunk)):
+                start = offsets[i]
+                end = offsets[i + 1]
+                index_values.extend([self._series.index[i]] * (end - start))
+    
+        return pd.Index(index_values, name=self._series.index.name)
 
     def get_flat_series(self, field: str) -> pd.Series:
         """Get the flat-array field as a Series
