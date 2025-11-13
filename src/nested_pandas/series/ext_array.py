@@ -527,9 +527,6 @@ class NestedExtensionArray(ExtensionArray):
         if isinstance(values, pa.Array):
             values = pa.chunked_array([values])
 
-        if validate:
-            self._validate(values)
-
         self._chunked_array = values
         self._dtype = NestedDtype(values.type)
 
@@ -634,9 +631,9 @@ class NestedExtensionArray(ExtensionArray):
         return pa.concat_arrays(chunks)
 
     @property
-    def field_names(self) -> list[str]:
+    def field_names(self) ->list[str]:
         """Names of the nested columns"""
-        return [field.name for field in self._chunked_array.chunk(0).type]
+        return [field.name for field in self._chunked_array.type]
 
     @property
     def flat_length(self) -> int:
