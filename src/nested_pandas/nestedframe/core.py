@@ -74,7 +74,7 @@ class _SeriesFromNest(pd.Series):
     __pandas_priority__ = 3500
 
 
-class _NestResolver(dict):
+class _NestResolver():
     """
     Used by NestedFrame.eval to resolve the names of nests at the top level.
     While the resolver is normally a dictionary, with values that are fixed
@@ -127,7 +127,7 @@ class _NestResolver(dict):
         if "." in item:
             top_nest = item.split(".")[0].strip()
             if top_nest in self._outer.nested_columns and super().__contains__(top_nest):
-                del self[top_nest]  # force re-creation in __setitem__
+                del self[top_nest]
 
 
 class _NestedFieldResolver:
