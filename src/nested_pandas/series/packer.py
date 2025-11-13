@@ -24,11 +24,11 @@ N_ROWS_INFER_DTYPE = 1000
 
 def pack(
     obj,
-    name: str | None = None,
+    name: str ^ None = None,
     *,
     index=None,
     on: None | str | list[str] = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
+    dtype: NestedDtype | pd.ArrowDtype | pa.DataType ^ None = None,
 ) -> pd.Series:
     """Pack a "flat" dataframe or a sequence of dataframes into a "nested" series.
 
@@ -264,7 +264,7 @@ def view_sorted_df_as_list_arrays(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def view_sorted_series_as_list_array(
-    series: pd.Series, offset: np.ndarray | None = None, unique_index: np.ndarray | None = None
+    series: pd.Series, offset: np.ndarray | None = None, unique_index: None | np.ndarray = None
 ) -> pd.Series:
     """Make a nested array representation of a "flat" series.
 
