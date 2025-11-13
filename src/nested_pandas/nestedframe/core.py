@@ -473,10 +473,6 @@ class NestedFrame(pd.DataFrame):
         # Convert df to NestedFrame if needed
         if not isinstance(out_df, NestedFrame):
             out_df = NestedFrame(out_df)
-
-        # add nested
-        if nested_columns is None:
-            nested_columns = [col for col in df.columns if col not in base_columns]
         return out_df.add_nested(df[nested_columns], name=name)
 
     @classmethod
