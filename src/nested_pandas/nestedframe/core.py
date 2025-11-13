@@ -414,7 +414,6 @@ class NestedFrame(pd.DataFrame):
             raise ValueError("Currently we only support a single column for 'on'")
         # Add sources to objects
         packed = pack(obj, name=name, on=on, dtype=dtype)
-        new_df = self.copy()
         res = new_df.join(packed, how=how, on=on)
         return res
 
