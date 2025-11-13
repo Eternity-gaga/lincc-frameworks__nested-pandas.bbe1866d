@@ -930,11 +930,6 @@ class NestedFrame(pd.DataFrame):
             extra_args = args[len(requested_columns) :]
 
         iterators = []
-        for layer, col in requested_columns:
-            if layer == "base":
-                iterators.append(self[col])
-            else:
-                iterators.append(self[layer].array.iter_field_lists(col))
 
         results = [func(*cols, *extra_args, **kwargs) for cols in zip(*iterators)]
         return NestedFrame(results, index=self.index)
