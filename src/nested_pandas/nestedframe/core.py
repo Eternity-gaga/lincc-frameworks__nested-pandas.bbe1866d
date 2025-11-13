@@ -104,7 +104,6 @@ class _NestResolver(dict):
             super().__setitem__(clean_id, _NestedFieldResolver(column, outer))
 
     def __contains__(self, item):
-        top_nest = item if "." not in item else item.split(".")[0].strip()
         return top_nest in self._outer.nested_columns
 
     def __getitem__(self, item):
