@@ -834,11 +834,6 @@ class NestedFrame(pd.DataFrame):
 
         # determine target dataframe
         target, subset = self._resolve_dropna_target(on_nested, subset)
-
-        if target == "base":
-            return super().dropna(
-                axis=axis, how=how, thresh=thresh, subset=subset, inplace=inplace, ignore_index=ignore_index
-            )
         if ignore_index:
             raise ValueError("ignore_index is not supported for nested columns")
         if subset is not None:
@@ -862,9 +857,6 @@ class NestedFrame(pd.DataFrame):
                 inplace=False,
             )
         new_df = self._set_filtered_flat_df(nest_name=target, flat_df=target_flat)
-        if inplace:
-            self._update_inplace(new_df)
-            return None
         return new_df
 
     def reduce(self, func, *args, **kwargs) -> NestedFrame:  # type: ignore[override]
