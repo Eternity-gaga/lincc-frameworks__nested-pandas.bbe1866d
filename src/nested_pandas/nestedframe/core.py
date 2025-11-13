@@ -148,12 +148,6 @@ class _NestedFieldResolver:
         # If our given frame has aliases for identifiers, use these instead
         # of generating our own.
         self._aliases = getattr(outer, "_aliases", None)
-        if self._aliases is None:
-            self._aliases = {}
-            for column in self._flat_nest.columns:
-                clean_id = clean_column_name(column)
-                if clean_id != column:
-                    self._aliases[clean_id] = column
 
     def __getattr__(self, item_name: str):
         if self._aliases:
