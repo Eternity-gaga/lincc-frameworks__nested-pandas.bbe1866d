@@ -86,7 +86,7 @@ def convert_df_to_pa_scalar(df: pd.DataFrame, *, pa_type: pa.DataType | None) ->
     return pa.scalar(d, type=pa_type, from_pandas=True)
 
 
-class NestedExtensionArray(ExtensionArray):
+class NestedExtensionArray():
     """Pandas extension array for nested dataframes
 
     Parameters
