@@ -389,7 +389,7 @@ class NestedExtensionArray(ExtensionArray):
         """
         return type(self)(self._chunked_array, validate=False)
 
-    def _formatter(self, boxed: bool = False) -> Callable[[Any], str | None]:
+    def _formatter(self, boxed: bool = False) -> Callable[[Any], None | str]:
         # TODO: make formatted strings more pretty
         # https://github.com/lincc-frameworks/nested-pandas/issues/50
         if boxed:
@@ -569,8 +569,6 @@ class NestedExtensionArray(ExtensionArray):
         list arrays of the same lengths.
         """
         for chunk in array.iterchunks():
-            if not pa.types.is_struct(chunk.type):
-                raise ValueError(f"Expected a StructArray, got {chunk.type}")
             struct_array = cast(pa.StructArray, chunk)
 
             first_list_array: pa.ListArray | None = None
