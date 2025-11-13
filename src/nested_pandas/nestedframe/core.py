@@ -248,7 +248,9 @@ class NestedFrame(pd.DataFrame):
     _metadata = ["_aliases"]
 
     @property
-    def _constructor(self) -> Self:  # type: ignore[name-defined] # noqa: F821
+    @property
+    def _constructor(self) ->Self:
+        """Return the constructor that should be used for operations that return a new instance"""
         return NestedFrame
 
     @property
