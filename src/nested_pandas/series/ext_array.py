@@ -389,19 +389,34 @@ class NestedExtensionArray(ExtensionArray):
         """
         return type(self)(self._chunked_array, validate=False)
 
-    def _formatter(self, boxed: bool = False) -> Callable[[Any], str | None]:
-        # TODO: make formatted strings more pretty
-        # https://github.com/lincc-frameworks/nested-pandas/issues/50
+    def _formatter(self, boxed: bool=False) ->Callable[[Any], str | None]:
+        """Return a formatter function for the extension array.
+    
+        Parameters
+        ----------
+        boxed : bool, default False
+            Whether the formatter is used in a boxed context (like Series display)
+            or not (like repr).
+        
+        Returns
+        -------
+        callable
+            A function that takes a value and returns its string representation.
+        """
         if boxed:
-
-            def box_formatter(value):
-                if value is pd.NA:
-                    return str(pd.NA)
-                scalar = convert_df_to_pa_scalar(value, pa_type=self._pyarrow_dtype)
-                return str(scalar.as_py())
-
-            return box_formatter
-        return repr
+            def formatter(value) -> str | None:
+                if value is None or value is pd.NA:
+                    return "NA"
+                if not isinstance(value, pd.DataFrame):
+                    return str(value)
+                return f"NestedDataFrame(shape={value.shape}, columns={list(value.columns)})"
+        else:
+            def formatter(value) -> str | None:
+                if value is None or value is pd.NA:
+                    return "NA"
+                return "NestedDataFrame"
+    
+        return formatter
 
     @classmethod
     def _concat_same_type(cls, to_concat: Sequence[Self]) -> Self:  # type: ignore[name-defined] # noqa: F821
@@ -525,7 +540,7 @@ class NestedExtensionArray(ExtensionArray):
 
     def __init__(self, values: pa.Array | pa.ChunkedArray, *, validate: bool = True) -> None:
         if isinstance(values, pa.Array):
-            values = pa.chunked_array([values])
+            pass
 
         if validate:
             self._validate(values)
