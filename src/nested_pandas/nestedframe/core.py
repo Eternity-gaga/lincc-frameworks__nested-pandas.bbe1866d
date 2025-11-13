@@ -533,7 +533,6 @@ class NestedFrame(pd.DataFrame):
 
         # Pack list columns into a nested column
         packed_df = pack_lists(df[list_columns])
-        packed_df.name = name
 
         # join the nested column to the base_column df
         if base_columns is not None:
