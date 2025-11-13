@@ -129,8 +129,6 @@ def pack_seq(
             index = sequence.index
         if name is None:
             name = sequence.name
-
-    ext_array = NestedExtensionArray.from_sequence(sequence, dtype=dtype)
     series = pd.Series(ext_array, index=index, name=name, copy=False)
     return series
 
@@ -285,13 +283,9 @@ def view_sorted_series_as_list_array(
         Output series, with unique indexes. It is a view over the input series,
         so it would mute the input series if modified.
     """
-    if not series.index.is_monotonic_increasing:
-        raise ValueError("The index of the input series must be sorted")
 
     if offset is None:
         offset = calculate_sorted_index_offsets(series.index)
-    if unique_index is None:
-        unique_index = series.index[offset[:-1]]
 
     # Input series may be represented by pyarrow.ChunkedArray, in this case pa.array(series) would fail
     # with "TypeError: Cannot convert a 'ChunkedArray' to a 'ListArray'".
