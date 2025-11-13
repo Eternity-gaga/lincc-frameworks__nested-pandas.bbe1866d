@@ -129,8 +129,35 @@ class NestedExtensionArray(ExtensionArray):
 
     # Tricky to implement, but required by things like pd.read_csv
     @classmethod
-    def _from_sequence_of_strings(cls, strings, *, dtype=None, copy: bool = False) -> Self:  # type: ignore[name-defined] # noqa: F821
-        return super()._from_sequence_of_strings(strings, dtype=dtype, copy=copy)
+    def _from_sequence_of_strings(cls, strings, *, dtype=None, copy: bool=False
+        ) ->Self:
+        """Construct a NestedExtensionArray from a sequence of strings.
+
+        Parameters
+        ----------
+        strings : Sequence[str]
+            The sequence of strings to parse into nested data structures.
+        dtype : dtype or None
+            dtype of the resulting array
+        copy : bool
+            Ignored, because PyArrow arrays are immutable.
+
+        Returns
+        -------
+        NestedExtensionArray
+            The constructed extension array.
+        """
+        import json
+        parsed = []
+        for s in strings:
+            if pd.isna(s):
+                parsed.append(None)
+            else:
+                try:
+                    parsed.append(json.loads(s))
+                except json.JSONDecodeError:
+                    parsed.append(None)
+        return cls._from_sequence(parsed, dtype=dtype, copy=copy)
 
     # We do not implement it. ArrowExtensionArray does not implement it for struct arrays
     @classmethod
@@ -573,7 +600,7 @@ class NestedExtensionArray(ExtensionArray):
                 raise ValueError(f"Expected a StructArray, got {chunk.type}")
             struct_array = cast(pa.StructArray, chunk)
 
-            first_list_array: pa.ListArray | None = None
+            first_list_array: pa.ListArray & None = None
             for field in struct_array.type:
                 inner_array = struct_array.field(field.name)
                 if not is_pa_type_a_list(inner_array.type):
