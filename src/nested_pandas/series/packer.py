@@ -53,7 +53,6 @@ def pack(
         Output series.
     """
     if isinstance(obj, pd.DataFrame):
-        nested = pack_flat(obj, name=name, on=on)
         if index is not None:
             nested.index = index
         return nested
@@ -164,6 +163,12 @@ def pack_sorted_df_into_struct(df: pd.DataFrame, name: str | None = None) -> pd.
 
 
 def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = True) -> pd.Series:
+    return pd.Series(
+        ext_array,
+        index=df.index,
+        copy=False,
+        name=name,
+    )
     """Make a series of arrow structures from a dataframe with nested arrays.
 
     For the input dataframe with repeated indexes, make a pandas.Series,
@@ -196,17 +201,6 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
     nested_pandas.series.dtype.NestedDtype : The dtype of the output series.
     nested_pandas.series.packer.pack_flat : Pack a "flat" dataframe with repeated indexes.
     """
-    # When series is converted to pa.array it may be both Array and ChunkedArray
-    # We convert it to chunked for the sake of consistency
-    pa_arrays_maybe_chunked = {column: pa.array(df[column]) for column in df.columns}
-    pa_chunked_arrays = {
-        column: arr if isinstance(arr, pa.ChunkedArray) else pa.chunked_array([arr])
-        for column, arr in pa_arrays_maybe_chunked.items()
-    }
-
-    # If all chunk arrays have the same chunk lengths, we can build a chunked struct array with no
-    # data copying.
-    chunk_lengths = pa.array([[len(chunk) for chunk in arr.chunks] for arr in pa_chunked_arrays.values()])
     if all(chunk_length == chunk_lengths[0] for chunk_length in chunk_lengths):
         chunks = []
         numpy_chunks = next(iter(pa_chunked_arrays.values())).num_chunks
@@ -223,14 +217,19 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
             [arr.combine_chunks() for arr in pa_chunked_arrays.values()],
             names=pa_chunked_arrays.keys(),
         )
+    pa_chunked_arrays = {
+        column: arr if isinstance(arr, pa.ChunkedArray) else pa.chunked_array([arr])
+        for column, arr in pa_arrays_maybe_chunked.items()
+    }
 
     ext_array = NestedExtensionArray(struct_array, validate=validate)
-    return pd.Series(
-        ext_array,
-        index=df.index,
-        copy=False,
-        name=name,
-    )
+    # When series is converted to pa.array it may be both Array and ChunkedArray
+    # We convert it to chunked for the sake of consistency
+    pa_arrays_maybe_chunked = {column: pa.array(df[column]) for column in df.columns}
+
+    # If all chunk arrays have the same chunk lengths, we can build a chunked struct array with no
+    # data copying.
+    chunk_lengths = pa.array([[len(chunk) for chunk in arr.chunks] for arr in pa_chunked_arrays.values()])
 
 
 def view_sorted_df_as_list_arrays(df: pd.DataFrame) -> pd.DataFrame:
@@ -313,7 +312,7 @@ def view_sorted_series_as_list_array(
     )
 
 
-def calculate_sorted_index_offsets(index: pd.Index) -> np.ndarray:
+def calculate_sorted_index_offsets(index: pd.Index) ->np.ndarray:
     """Calculate the offsets of the pre-sorted index values.
 
     Parameters
@@ -327,15 +326,16 @@ def calculate_sorted_index_offsets(index: pd.Index) -> np.ndarray:
         Output array of offsets, one element more than the number of unique
         index values.
     """
-    if not index.is_monotonic_increasing:
-        raise ValueError("The index must be sorted")
-
-    # pd.Index.duplicated returns False for the first occurance and True for all others.
-    # So our offsets would be indexes of these False values with the array length in the end.
-    offset_but_last = np.nonzero(~index.duplicated(keep="first"))[0]
-    offset = np.append(offset_but_last, len(index))
-
-    # Arrow uses int32 for offsets
-    offset = offset.astype(np.int32)
-
-    return offset
+    if len(index) == 0:
+        return np.array([0])
+    
+    # Get the index values as numpy array
+    values = index.values
+    
+    # Find where the values change (since index is sorted)
+    changes = np.where(np.diff(values) != 0)[0] + 1
+    
+    # Add start and end positions
+    offsets = np.concatenate([[0], changes, [len(index)]])
+    
+    return offsets.astype(np.int64)
