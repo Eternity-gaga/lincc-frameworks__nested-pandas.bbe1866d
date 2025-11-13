@@ -206,7 +206,7 @@ class NestSeriesAccessor(Mapping):
         new_array.pop_fields(field)
         return pd.Series(new_array, copy=False, index=self._series.index, name=self._series.name)
 
-    def query_flat(self, query: str) -> pd.Series:
+    def query_flat(self, query: str) ->pd.Series:
         """Query the flat arrays with a boolean expression
 
         Currently, it will remove empty rows from the output series.
@@ -222,13 +222,30 @@ class NestSeriesAccessor(Mapping):
         pd.Series
             The filtered series.
         """
-        flat = self.to_flat().query(query)
-
-        if len(flat) == 0:
-            return pd.Series(
-                [], dtype=self._series.dtype, index=pd.Index([], dtype=flat.index.dtype, name=flat.index.name)
-            )
-        return pack_sorted_df_into_struct(flat)
+        # Get flat DataFrame with all fields
+        flat_df = self.to_flat()
+    
+        # Apply the query to filter rows
+        mask = flat_df.eval(query)
+        filtered_df = flat_df[mask]
+    
+        # Get the original index values for the filtered rows
+        filtered_index = filtered_df.index
+    
+        # Group by original index to reconstruct nested structure
+        grouped = filtered_df.groupby(level=0)
+    
+        # Pack the filtered data back into a nested structure
+        struct_array = pack_sorted_df_into_struct(grouped)
+    
+        # Create new Series with filtered data
+        return pd.Series(
+            struct_array,
+            dtype=NestedDtype(struct_array.type),
+            index=self._series.index,
+            name=self._series.name,
+            copy=False
+        )
 
     def get_flat_index(self) -> pd.Index:
         """Index of the flat arrays"""
