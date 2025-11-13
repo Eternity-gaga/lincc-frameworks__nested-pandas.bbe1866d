@@ -17,7 +17,7 @@ def read_parquet(
     to_pack: dict | None = None,
     columns: list[str] | None = None,
     pack_columns: dict | None = None,
-    dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
+    dtype_backend: lib.NoDefault | DtypeBackend = lib.no_default,
 ) -> NestedFrame:
     """
     Load a parquet object from a file path and load a set of other
