@@ -37,7 +37,7 @@ class NestSeriesAccessor(Mapping):
         if not isinstance(dtype, NestedDtype):
             raise AttributeError(f"Can only use .nest accessor with a Series of NestedDtype, got {dtype}")
 
-    def to_lists(self, fields: list[str] | None = None) -> pd.DataFrame:
+    def to_lists(self, fields: (list[str] | None)=None) ->pd.DataFrame:
         """Convert nested series into dataframe of list-array columns
 
         Parameters
@@ -50,27 +50,13 @@ class NestSeriesAccessor(Mapping):
         pd.DataFrame
             Dataframe of list-arrays.
         """
-        fields = fields if fields is not None else list(self._series.array.field_names)
+        fields = fields if fields is not None else self.fields
         if len(fields) == 0:
-            raise ValueError("Cannot convert a struct with no fields to lists")
-
-        list_chunks = defaultdict(list)
-        for chunk in self._series.array._chunked_array.iterchunks():
-            struct_array = cast(pa.StructArray, chunk)
-            for field in fields:
-                list_array = cast(pa.ListArray, struct_array.field(field))
-                list_chunks[field].append(list_array)
+            raise ValueError("Cannot convert a struct with no fields")
 
         list_series = {}
-        for field, chunks in list_chunks.items():
-            chunked_array = pa.chunked_array(chunks)
-            list_series[field] = pd.Series(
-                chunked_array,
-                dtype=pd.ArrowDtype(chunked_array.type),
-                index=self._series.index,
-                name=field,
-                copy=False,
-            )
+        for field in fields:
+            list_series[field] = self.get_list_series(field)
 
         return pd.DataFrame(list_series)
 
