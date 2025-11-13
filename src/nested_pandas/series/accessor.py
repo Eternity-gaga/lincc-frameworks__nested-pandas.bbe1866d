@@ -237,7 +237,7 @@ class NestSeriesAccessor(Mapping):
         flat_index = cast(pd.Index, flat_index)
         return flat_index
 
-    def get_flat_series(self, field: str) -> pd.Series:
+    def get_flat_series(self, field: str) ->pd.Series:
         """Get the flat-array field as a Series
 
         Parameters
@@ -250,22 +250,20 @@ class NestSeriesAccessor(Mapping):
         pd.Series
             The flat-array field.
         """
-
         flat_chunks = []
-        for nested_chunk in self._series.array._chunked_array.iterchunks():
-            struct_array = cast(pa.StructArray, nested_chunk)
+        for chunk in self._series.array._chunked_array.iterchunks():
+            struct_array = cast(pa.StructArray, chunk)
             list_array = cast(pa.ListArray, struct_array.field(field))
             flat_array = list_array.flatten()
             flat_chunks.append(flat_array)
-
-        flat_chunked_array = pa.chunked_array(flat_chunks)
-
+    
+        chunked_array = pa.chunked_array(flat_chunks)
         return pd.Series(
-            flat_chunked_array,
-            dtype=pd.ArrowDtype(flat_chunked_array.type),
+            chunked_array,
             index=self.get_flat_index(),
             name=field,
             copy=False,
+            dtype=pd.ArrowDtype(chunked_array.type),
         )
 
     def get_list_series(self, field: str) -> pd.Series:
