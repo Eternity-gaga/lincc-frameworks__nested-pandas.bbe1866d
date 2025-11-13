@@ -564,28 +564,46 @@ class NestedExtensionArray(ExtensionArray):
         return self._chunked_array
 
     @staticmethod
-    def _validate(array: pa.ChunkedArray) -> None:
+    def _validate(array: pa.ChunkedArray) ->None:
         """Raises ValueError if the input array is not a struct array with all fields being
         list arrays of the same lengths.
         """
+        if not pa.types.is_struct(array.type):
+            raise ValueError("Input array must be a struct array")
+    
+        if len(array.type) == 0:
+            raise ValueError("Struct array must have at least one field")
+    
+        # Check all chunks have same type (field names and types)
         for chunk in array.iterchunks():
-            if not pa.types.is_struct(chunk.type):
-                raise ValueError(f"Expected a StructArray, got {chunk.type}")
-            struct_array = cast(pa.StructArray, chunk)
-
-            first_list_array: pa.ListArray | None = None
-            for field in struct_array.type:
-                inner_array = struct_array.field(field.name)
-                if not is_pa_type_a_list(inner_array.type):
-                    raise ValueError(f"Expected a ListArray, got {inner_array.type}")
-                list_array = cast(pa.ListArray, inner_array)
-
-                if first_list_array is None:
-                    first_list_array = list_array
-                    continue
-                # compare offsets from the first list array with the current one
-                if not first_list_array.offsets.equals(list_array.offsets):
-                    raise ValueError("Offsets of all ListArrays must be the same")
+            if chunk.type != array.type:
+                raise ValueError("All chunks must have the same type")
+    
+        # Check all fields are list arrays
+        for field in array.type:
+            if not pa.types.is_list(field.type):
+                raise ValueError(f"Field '{field.name}' is not a list array")
+    
+        # Check all list arrays have same lengths by comparing offsets
+        if array.num_chunks == 0:
+            return
+    
+        first_chunk = array.chunk(0)
+        first_field = first_chunk.field(0)
+        if not isinstance(first_field, pa.ListArray):
+            return  # Shouldn't happen due to previous checks
+    
+        reference_offsets = first_field.offsets
+    
+        for chunk in array.iterchunks():
+            for i, field in enumerate(chunk.type):
+                list_array = chunk.field(i)
+                if not isinstance(list_array, pa.ListArray):
+                    continue  # Shouldn't happen due to previous checks
+                if not list_array.offsets.equals(reference_offsets):
+                    raise ValueError(
+                        f"Field '{field.name}' has different list lengths than first field"
+                    )
 
     @classmethod
     def from_arrow_ext_array(cls, array: ArrowExtensionArray) -> Self:  # type: ignore[name-defined] # noqa: F821
