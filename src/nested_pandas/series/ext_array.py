@@ -534,7 +534,8 @@ class NestedExtensionArray(ExtensionArray):
         self._dtype = NestedDtype(values.type)
 
     @classmethod
-    def from_sequence(cls, scalars, *, dtype: NestedDtype | pd.ArrowDtype | pa.DataType = None) -> Self:  # type: ignore[name-defined] # noqa: F821
+    def from_sequence(cls, scalars, *, dtype: (NestedDtype | pd.ArrowDtype | pa
+        .DataType)=None) ->Self:
         """Construct a NestedExtensionArray from a sequence of items
 
         Parameters
