@@ -974,9 +974,6 @@ class NestedFrame(pd.DataFrame):
             # If we're writing by layer, path must be an existing directory
             if not os.path.isdir(path):
                 raise ValueError("The provided path must be an existing directory if by_layer=True")
-
-            # Write the base layer to a parquet file
-            base_frame = self.drop(columns=self.nested_columns, inplace=False)
             base_frame.to_parquet(os.path.join(path, "base.parquet"), by_layer=False, **kwargs)
 
             # Write each nested layer to a parquet file
