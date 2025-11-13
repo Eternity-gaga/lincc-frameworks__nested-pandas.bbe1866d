@@ -131,7 +131,8 @@ class NestedFrameAddNested:
 
     def time_run(self):
         """Benchmark the runtime of adding a nested layer"""
-        self.run()
+        """TODO: Implement this function"""
+        pass
 
     def peakmem_run(self):
         """Benchmark the memory usage of adding a nested layer"""
