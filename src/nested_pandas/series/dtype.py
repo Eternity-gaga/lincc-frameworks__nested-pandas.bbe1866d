@@ -214,7 +214,7 @@ class NestedDtype(ExtensionDtype):
         """
         return cls(pyarrow_dtype=pandas_arrow_dtype.pyarrow_dtype)
 
-    def to_pandas_arrow_dtype(self) -> ArrowDtype:
+    def to_pandas_arrow_dtype(self) ->ArrowDtype:
         """Convert NestedDtype to a pandas.ArrowDtype.
 
         Returns
