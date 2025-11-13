@@ -419,67 +419,6 @@ class NestedFrame(pd.DataFrame):
         return res
 
     @classmethod
-    def from_flat(cls, df, base_columns, nested_columns=None, on: str | None = None, name="nested"):
-        """Creates a NestedFrame with base and nested columns from a flat
-        dataframe.
-
-        Parameters
-        ----------
-        df: pd.DataFrame or NestedFrame
-            A flat dataframe.
-        base_columns: list-like
-            The columns that should be used as base (flat) columns in the
-            output dataframe.
-        nested_columns: list-like, or None
-            The columns that should be packed into a nested column. All columns
-            in the list will attempt to be packed into a single nested column
-            with the name provided in `nested_name`. If None, is defined as all
-            columns not in `base_columns`.
-        on: str or None
-            The name of a column to use as the new index. Typically, the index
-            should have a unique value per row for base columns, and should
-            repeat for nested columns. For example, a dataframe with two
-            columns; a=[1,1,1,2,2,2] and b=[5,10,15,20,25,30] would want an
-            index like [0,0,0,1,1,1] if a is chosen as a base column. If not
-            provided the current index will be used.
-        name:
-            The name of the output column the `nested_columns` are packed into.
-
-        Returns
-        -------
-        NestedFrame
-            A NestedFrame with the specified nesting structure.
-
-        Examples
-        --------
-
-        >>> nf = NestedFrame({"a":[1,1,1,2,2], "b":[2,2,2,4,4],
-        ...                   "c":[1,2,3,4,5], "d":[2,4,6,8,10]},
-        ...                   index=[0,0,0,1,1])
-
-        >>> NestedFrame.from_flat(nf, base_columns=["a","b"])
-        """
-
-        # Resolve new index
-        if on is not None:
-            # if a base column is chosen remove it
-            if on in base_columns:
-                base_columns = [col for col in base_columns if col != on]
-            df = df.set_index(on)
-
-        # drop duplicates on index
-        out_df = df[base_columns][~df.index.duplicated(keep="first")]
-
-        # Convert df to NestedFrame if needed
-        if not isinstance(out_df, NestedFrame):
-            out_df = NestedFrame(out_df)
-
-        # add nested
-        if nested_columns is None:
-            nested_columns = [col for col in df.columns if col not in base_columns]
-        return out_df.add_nested(df[nested_columns], name=name)
-
-    @classmethod
     def from_lists(cls, df, base_columns=None, list_columns=None, name="nested"):
         """Creates a NestedFrame with base and nested columns from a flat
         dataframe.
@@ -726,17 +665,6 @@ class NestedFrame(pd.DataFrame):
         if subset:
             if isinstance(subset, str):
                 subset = [subset]
-
-            for col in subset:
-                # Without a ".", always assume base layer
-                if "." not in col:
-                    subset_target.append("base")
-                else:
-                    layer, col = col.split(".")
-                    if layer in nested_cols:
-                        subset_target.append(layer)
-                    else:
-                        raise ValueError(f"layer '{layer}' not found in the base columns")
 
             # Check for 1 target
             subset_target = np.unique(subset_target)
