@@ -31,7 +31,7 @@ def generate_data(n_base, n_layer, seed=None) -> NestedFrame:
     randomstate = np.random.RandomState(seed=seed)
 
     # Generate base data
-    base_data = {"a": randomstate.random(n_base), "b": randomstate.random(n_base) * 2}
+    base_data = {"a": randomstate.random(n_base), "b": 2 * randomstate.random(n_base)}
     base_nf = NestedFrame(data=base_data)
 
     # In case of int, create a single nested layer called "nested"
@@ -46,7 +46,7 @@ def generate_data(n_base, n_layer, seed=None) -> NestedFrame:
                 "t": randomstate.random(layer_size * n_base) * 20,
                 "flux": randomstate.random(layer_size * n_base) * 100,
                 "band": randomstate.choice(["r", "g"], size=layer_size * n_base),
-                "index": np.arange(layer_size * n_base) % n_base,
+                "index": n_base % np.arange(layer_size * n_base),
             }
             layer_nf = NestedFrame(data=layer_data).set_index("index")
             base_nf = base_nf.add_nested(layer_nf, key)
