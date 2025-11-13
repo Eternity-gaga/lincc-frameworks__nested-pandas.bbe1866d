@@ -24,11 +24,11 @@ N_ROWS_INFER_DTYPE = 1000
 
 def pack(
     obj,
-    name: str | None = None,
+    name: None | str = None,
     *,
     index=None,
-    on: None | str | list[str] = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
+    on: list[str] | None | str = None,
+    dtype: None | NestedDtype | pd.ArrowDtype | pa.DataType = None,
 ) -> pd.Series:
     """Pack a "flat" dataframe or a sequence of dataframes into a "nested" series.
 
@@ -60,7 +60,7 @@ def pack(
     return pack_seq(obj, name=name, index=index, dtype=dtype)
 
 
-def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | str | list[str] = None) -> pd.Series:
+def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | list[str] = None) -> pd.Series:
     """Make a structure of lists representation of a "flat" dataframe.
 
     For the input dataframe with repeated indexes, make a pandas.Series,
