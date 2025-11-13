@@ -675,7 +675,7 @@ class NestedExtensionArray(ExtensionArray):
             for list_scalar in list_array:
                 yield np.asarray(list_scalar.values)
 
-    def view_fields(self, fields: str | list[str]) -> Self:  # type: ignore[name-defined] # noqa: F821
+    def view_fields(self, fields: (str | list[str])) ->Self:
         """Get a view of the extension array with only the specified fields
 
         Parameters
@@ -690,22 +690,27 @@ class NestedExtensionArray(ExtensionArray):
         """
         if isinstance(fields, str):
             fields = [fields]
-        if len(set(fields)) != len(fields):
-            raise ValueError("Duplicate field names are not allowed")
-        if not set(fields).issubset(self.field_names):
-            raise ValueError(f"Some fields are not found, given: {fields}, available: {self.field_names}")
-
+    
+        # Check all fields exist
+        available_fields = set(self.field_names)
+        for field in fields:
+            if field not in available_fields:
+                raise ValueError(f"Field '{field}' not found in struct array. Available fields: {available_fields}")
+    
         chunks = []
         for chunk in self._chunked_array.iterchunks():
             chunk = cast(pa.StructArray, chunk)
+            # Create a dictionary of the fields we want to keep
             struct_dict = {}
             for field in fields:
                 struct_dict[field] = chunk.field(field)
+            # Create new struct array with only the selected fields
             struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
             chunks.append(struct_array)
+    
+        # Create new chunked array and return new NestedExtensionArray
         pa_array = pa.chunked_array(chunks)
-
-        return self.__class__(pa_array, validate=False)
+        return type(self)(pa_array, validate=False)
 
     def set_flat_field(self, field: str, value: ArrayLike, *, keep_dtype: bool = False) -> None:
         """Set the field from flat-array of values
