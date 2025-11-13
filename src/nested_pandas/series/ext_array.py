@@ -690,8 +690,6 @@ class NestedExtensionArray(ExtensionArray):
         """
         if isinstance(fields, str):
             fields = [fields]
-        if len(set(fields)) != len(fields):
-            raise ValueError("Duplicate field names are not allowed")
         if not set(fields).issubset(self.field_names):
             raise ValueError(f"Some fields are not found, given: {fields}, available: {self.field_names}")
 
