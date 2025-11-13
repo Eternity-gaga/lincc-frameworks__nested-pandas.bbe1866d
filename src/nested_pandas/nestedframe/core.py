@@ -419,7 +419,8 @@ class NestedFrame(pd.DataFrame):
         return res
 
     @classmethod
-    def from_flat(cls, df, base_columns, nested_columns=None, on: str | None = None, name="nested"):
+    def from_flat(cls, df, base_columns, nested_columns=None, on: (str | None)=
+        None, name='nested'):
         """Creates a NestedFrame with base and nested columns from a flat
         dataframe.
 
@@ -459,25 +460,26 @@ class NestedFrame(pd.DataFrame):
 
         >>> NestedFrame.from_flat(nf, base_columns=["a","b"])
         """
-
-        # Resolve new index
-        if on is not None:
-            # if a base column is chosen remove it
-            if on in base_columns:
-                base_columns = [col for col in base_columns if col != on]
-            df = df.set_index(on)
-
-        # drop duplicates on index
-        out_df = df[base_columns][~df.index.duplicated(keep="first")]
-
-        # Convert df to NestedFrame if needed
-        if not isinstance(out_df, NestedFrame):
-            out_df = NestedFrame(out_df)
-
-        # add nested
+        # Handle case where nested_columns is None
         if nested_columns is None:
             nested_columns = [col for col in df.columns if col not in base_columns]
-        return out_df.add_nested(df[nested_columns], name=name)
+    
+        # Create base dataframe
+        base_df = df[base_columns]
+    
+        # If 'on' column is specified, use it as index
+        if on is not None:
+            if on not in base_columns:
+                raise ValueError(f"Column '{on}' not found in base_columns")
+            base_df = base_df.set_index(on)
+    
+        # Pack nested columns into nested structure
+        nested_data = df[nested_columns]
+        packed = pack(nested_data, name=name, on=on)
+    
+        # Combine base and nested data into NestedFrame
+        result = base_df.join(packed)
+        return cls(result)
 
     @classmethod
     def from_lists(cls, df, base_columns=None, list_columns=None, name="nested"):
