@@ -85,10 +85,7 @@ class _NestResolver(dict):
 
     def __init__(self, outer: NestedFrame):
         self._outer = outer
-        super().__init__()
-        # Pre-load the field resolvers for all columns which are known at present.
-        for column in outer.nested_columns:
-            self._initialize_column_resolver(column, outer)
+        self._resolvers = {}
 
     def _initialize_column_resolver(self, column: str, outer: NestedFrame):
         """
@@ -96,38 +93,33 @@ class _NestResolver(dict):
         for it, in the case of column names that have spaces or are otherwise
         not identifier-like.
         """
-        super().__setitem__(column, _NestedFieldResolver(column, outer))
-        clean_id = clean_column_name(column)
-        # And once more for the cleaned name, if it's different.
-        # This allows us to capture references to it from the Pandas evaluator.
-        if clean_id != column:
-            super().__setitem__(clean_id, _NestedFieldResolver(column, outer))
+        if column not in self._resolvers:
+            self._resolvers[column] = _NestedFieldResolver(column, outer)
 
     def __contains__(self, item):
-        top_nest = item if "." not in item else item.split(".")[0].strip()
-        return top_nest in self._outer.nested_columns
+        # Check if item is a base column or nested column
+        if item in self._outer.columns:
+            return True
+        # Check if item is a nested column that hasn't been initialized yet
+        if item in self._outer.nested_columns:
+            self._initialize_column_resolver(item, self._outer)
+            return True
+        return False
 
     def __getitem__(self, item):
-        top_nest = item if "." not in item else item.split(".")[0].strip()
-        if not super().__contains__(top_nest):
-            if top_nest not in self._outer.nested_columns:
-                raise KeyError(f"Unknown nest {top_nest}")
-            self._initialize_column_resolver(top_nest, self._outer)
-        return super().__getitem__(top_nest)
+        if item in self._outer.columns and not isinstance(self._outer.dtypes[item], NestedDtype):
+            return self._outer[item]
+        if item in self._outer.nested_columns:
+            self._initialize_column_resolver(item, self._outer)
+            return self._resolvers[item]
+        raise KeyError(f"Column '{item}' not found")
 
     def __setitem__(self, item, _):
-        # Called to update the resolver with intermediate values.
-        # The important point is to intercept the call so that the evaluator
-        # does not create any new resolvers on the fly.  We do NOT want to
-        # store the given value, since the resolver does lazy-loading.
-        # What we DO want to do, however, is to invalidate the cache for
-        # any field resolver for a given nest that is receiving an assignment.
-        # Since the resolvers are created as-needed in __getitem__, all we need
-        # to do is delete them from the local cache when this pattern is detected.
-        if "." in item:
-            top_nest = item.split(".")[0].strip()
-            if top_nest in self._outer.nested_columns and super().__contains__(top_nest):
-                del self[top_nest]  # force re-creation in __setitem__
+        # Just track that this assignment happened - the actual value will be handled
+        # by the evaluation machinery
+        if item not in self._outer.columns:
+            # This is a new column assignment
+            pass
 
 
 class _NestedFieldResolver:
