@@ -808,8 +808,6 @@ class NestedExtensionArray(ExtensionArray):
 
             # Build a new struct array. We collect all existing fields and add/replace the new one.
             struct_dict = {}
-            for pa_field in chunk.type:
-                struct_dict[pa_field.name] = chunk.field(pa_field.name)
             struct_dict[field] = pa_array[sl]
 
             struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
