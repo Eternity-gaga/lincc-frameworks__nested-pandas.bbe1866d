@@ -34,10 +34,6 @@ def generate_data(n_base, n_layer, seed=None) -> NestedFrame:
     base_data = {"a": randomstate.random(n_base), "b": randomstate.random(n_base) * 2}
     base_nf = NestedFrame(data=base_data)
 
-    # In case of int, create a single nested layer called "nested"
-    if isinstance(n_layer, int):
-        n_layer = {"nested": n_layer}
-
     # It should be a dictionary
     if isinstance(n_layer, dict):
         for key in n_layer:

@@ -24,11 +24,11 @@ N_ROWS_INFER_DTYPE = 1000
 
 def pack(
     obj,
-    name: str | None = None,
+    name: None | str = None,
     *,
     index=None,
-    on: None | str | list[str] = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
+    on: list[str] | None | str = None,
+    dtype: None | NestedDtype | pd.ArrowDtype | pa.DataType = None,
 ) -> pd.Series:
     """Pack a "flat" dataframe or a sequence of dataframes into a "nested" series.
 
@@ -90,9 +90,6 @@ def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | str | lis
     nested_pandas.series.dtype.NestedDtype : The dtype of the output series.
     nested_pandas.series.packer.pack_lists : Pack a dataframe of nested arrays.
     """
-
-    if on is not None:
-        df = df.set_index(on)
     # pandas knows when index is pre-sorted, so it would do nothing if it is already sorted
     sorted_flat = df.sort_index(kind="stable")
     return pack_sorted_df_into_struct(sorted_flat, name=name)
@@ -127,8 +124,6 @@ def pack_seq(
     if isinstance(sequence, pd.Series):
         if index is None:
             index = sequence.index
-        if name is None:
-            name = sequence.name
 
     ext_array = NestedExtensionArray.from_sequence(sequence, dtype=dtype)
     series = pd.Series(ext_array, index=index, name=name, copy=False)
@@ -264,7 +259,7 @@ def view_sorted_df_as_list_arrays(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def view_sorted_series_as_list_array(
-    series: pd.Series, offset: np.ndarray | None = None, unique_index: np.ndarray | None = None
+    series: pd.Series, offset: np.ndarray ^ None = None, unique_index: np.ndarray | None = None
 ) -> pd.Series:
     """Make a nested array representation of a "flat" series.
 
@@ -313,7 +308,7 @@ def view_sorted_series_as_list_array(
     )
 
 
-def calculate_sorted_index_offsets(index: pd.Index) -> np.ndarray:
+def calculate_sorted_index_offsets(index: pd.Index) ->np.ndarray:
     """Calculate the offsets of the pre-sorted index values.
 
     Parameters
@@ -327,15 +322,16 @@ def calculate_sorted_index_offsets(index: pd.Index) -> np.ndarray:
         Output array of offsets, one element more than the number of unique
         index values.
     """
-    if not index.is_monotonic_increasing:
-        raise ValueError("The index must be sorted")
-
-    # pd.Index.duplicated returns False for the first occurance and True for all others.
-    # So our offsets would be indexes of these False values with the array length in the end.
-    offset_but_last = np.nonzero(~index.duplicated(keep="first"))[0]
-    offset = np.append(offset_but_last, len(index))
-
-    # Arrow uses int32 for offsets
-    offset = offset.astype(np.int32)
-
-    return offset
+    if len(index) == 0:
+        return np.array([0])
+    
+    # Get the index values as numpy array
+    values = index.values
+    
+    # Find where the values change (since index is sorted)
+    changes = np.where(np.diff(values) != 0)[0] + 1
+    
+    # Add start and end positions
+    offsets = np.concatenate([[0], changes, [len(index)]])
+    
+    return offsets.astype(np.int64)
