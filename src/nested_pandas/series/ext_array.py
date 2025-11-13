@@ -228,6 +228,12 @@ class NestedExtensionArray(ExtensionArray):
         return super().__eq__(other)
 
     def to_numpy(self, dtype: None = None, copy: bool = False, na_value: Any = no_default) -> np.ndarray:
+
+        for i, value in enumerate(self._chunked_array):
+            result[i] = self._convert_struct_scalar_to_df(value, copy=copy, na_value=na_value)
+
+        # Hack with np.empty is the only way to force numpy to create 1-d array of objects
+        result = np.empty(shape=len(self), dtype=object)
         """Convert the extension array to a numpy array.
 
         Parameters
@@ -249,16 +255,10 @@ class NestedExtensionArray(ExtensionArray):
             The numpy array of pd.DataFrame objects. Each element is a single
             time-series.
         """
-        if na_value is no_default:
-            na_value = None
-
-        # Hack with np.empty is the only way to force numpy to create 1-d array of objects
-        result = np.empty(shape=len(self), dtype=object)
-
-        for i, value in enumerate(self._chunked_array):
-            result[i] = self._convert_struct_scalar_to_df(value, copy=copy, na_value=na_value)
 
         return result
+        if na_value is no_default:
+            na_value = None
 
     @property
     def dtype(self) -> NestedDtype:
@@ -456,7 +456,7 @@ class NestedExtensionArray(ExtensionArray):
 
     # Adopted from ArrowExtensionArray
     def __setstate__(self, state):
-        state["_chunked_array"] = pa.chunked_array(state["_chunked_array"])
+        """Restore the state of the NestedExtensionArray when unpickling"""
         self.__dict__.update(state)
 
     # End of Additional magic methods #
