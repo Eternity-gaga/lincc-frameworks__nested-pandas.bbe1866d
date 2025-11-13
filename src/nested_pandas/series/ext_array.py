@@ -255,9 +255,6 @@ class NestedExtensionArray(ExtensionArray):
         # Hack with np.empty is the only way to force numpy to create 1-d array of objects
         result = np.empty(shape=len(self), dtype=object)
 
-        for i, value in enumerate(self._chunked_array):
-            result[i] = self._convert_struct_scalar_to_df(value, copy=copy, na_value=na_value)
-
         return result
 
     @property
