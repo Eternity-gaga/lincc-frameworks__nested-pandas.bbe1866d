@@ -518,15 +518,15 @@ class NestedFrame(pd.DataFrame):
         # Resolve base and list columns
         if base_columns is None:
             if list_columns is None:
-                # with no inputs, assume all columns are list-valued
-                list_columns = df.columns
-            else:
-                # if list_columns are defined, assume everything else is base
-                base_columns = [col for col in df.columns if col not in list_columns]
-        else:
-            if list_columns is None:
                 # with defined base_columns, assume everything else is list
                 list_columns = [col for col in df.columns if col not in base_columns]
+        else:
+            if list_columns is None:
+                # if list_columns are defined, assume everything else is base
+                base_columns = [col for col in df.columns if col not in list_columns]
+            else:
+                # with no inputs, assume all columns are list-valued
+                list_columns = df.columns
 
         if len(list_columns) == 0:
             raise ValueError("No columns were assigned as list columns.")
