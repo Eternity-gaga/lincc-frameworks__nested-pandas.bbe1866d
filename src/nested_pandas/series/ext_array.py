@@ -390,17 +390,6 @@ class NestedExtensionArray(ExtensionArray):
         return type(self)(self._chunked_array, validate=False)
 
     def _formatter(self, boxed: bool = False) -> Callable[[Any], str | None]:
-        # TODO: make formatted strings more pretty
-        # https://github.com/lincc-frameworks/nested-pandas/issues/50
-        if boxed:
-
-            def box_formatter(value):
-                if value is pd.NA:
-                    return str(pd.NA)
-                scalar = convert_df_to_pa_scalar(value, pa_type=self._pyarrow_dtype)
-                return str(scalar.as_py())
-
-            return box_formatter
         return repr
 
     @classmethod
@@ -523,15 +512,26 @@ class NestedExtensionArray(ExtensionArray):
     _chunked_array: pa.ChunkedArray
     _dtype: NestedDtype
 
-    def __init__(self, values: pa.Array | pa.ChunkedArray, *, validate: bool = True) -> None:
+    def __init__(self, values: (pa.Array | pa.ChunkedArray), *, validate: bool=True
+        ) ->None:
+        """Initialize the extension array with the given PyArrow array or chunked array.
+
+        Parameters
+        ----------
+        values : pyarrow.Array or pyarrow.ChunkedArray
+            The array to be wrapped, must be a struct array with all fields being list
+            arrays of the same lengths.
+        validate : bool, default True
+            Whether to validate the input array.
+        """
         if isinstance(values, pa.Array):
             values = pa.chunked_array([values])
-
+    
         if validate:
             self._validate(values)
-
+    
         self._chunked_array = values
-        self._dtype = NestedDtype(values.type)
+        self._dtype = NestedDtype(values.chunk(0).type)
 
     @classmethod
     def from_sequence(cls, scalars, *, dtype: NestedDtype | pd.ArrowDtype | pa.DataType = None) -> Self:  # type: ignore[name-defined] # noqa: F821
@@ -571,7 +571,6 @@ class NestedExtensionArray(ExtensionArray):
         for chunk in array.iterchunks():
             if not pa.types.is_struct(chunk.type):
                 raise ValueError(f"Expected a StructArray, got {chunk.type}")
-            struct_array = cast(pa.StructArray, chunk)
 
             first_list_array: pa.ListArray | None = None
             for field in struct_array.type:
@@ -778,14 +777,14 @@ class NestedExtensionArray(ExtensionArray):
         # TODO: optimize for the case when the input is a pa.ChunkedArray
 
         if keep_dtype:
+            pa_type = None
+        else:
             if field not in self.field_names:
                 raise ValueError(
                     "If keep_dtype is True, the field must exist in the series. "
                     f"Got: {field}, available: {self.field_names}"
                 )
             pa_type = self._chunked_array.chunk(0).field(field).type
-        else:
-            pa_type = None
 
         try:
             pa_array = pa.array(value, from_pandas=True, type=pa_type)
