@@ -390,17 +390,6 @@ class NestedExtensionArray(ExtensionArray):
         return type(self)(self._chunked_array, validate=False)
 
     def _formatter(self, boxed: bool = False) -> Callable[[Any], str | None]:
-        # TODO: make formatted strings more pretty
-        # https://github.com/lincc-frameworks/nested-pandas/issues/50
-        if boxed:
-
-            def box_formatter(value):
-                if value is pd.NA:
-                    return str(pd.NA)
-                scalar = convert_df_to_pa_scalar(value, pa_type=self._pyarrow_dtype)
-                return str(scalar.as_py())
-
-            return box_formatter
         return repr
 
     @classmethod
@@ -811,8 +800,6 @@ class NestedExtensionArray(ExtensionArray):
             for pa_field in chunk.type:
                 struct_dict[pa_field.name] = chunk.field(pa_field.name)
             struct_dict[field] = pa_array[sl]
-
-            struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
             chunks.append(struct_array)
         chunked_array = pa.chunked_array(chunks)
 
