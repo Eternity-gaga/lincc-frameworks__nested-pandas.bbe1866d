@@ -183,30 +183,51 @@ def _subexprs_by_nest(parents: list, node) -> dict[str, list]:
     it can be used to detect whether an expression is suitably structured
     for evaluation: the returned dictionary should have a single key.
     """
-    if isinstance(node, ops.Term) and not isinstance(node, ops.Constant):
-        if isinstance(node.value, _SeriesFromNest):
-            return {node.value.nest_name: parents}
-        return {getattr(node, "upper_name", ""): parents}
-    if not isinstance(node, ops.Op):
-        return {}
-    sources = [getattr(node, "lhs", None), getattr(node, "rhs", None)]
-    result: dict[str, list] = {}
-    for source in sources:
-        child = _subexprs_by_nest(parents, source)
-        for k, v in child.items():
-            result.setdefault(k, []).append(v)
-    # After a complete traversal across sources, check for any necessary splits.
-    # If it's homogenous, move the split-node up the tree.
-    if len(result) == 1:
-        # Let the record of each parent node drift up the tree,
-        # and merge the subtrees into a single node, since by definition,
-        # this node is homogeneous over all of its children, and can
-        # be evaluated in a single step.
-        result = {k: [node] for k in result}
-    # If the result is either empty or has more than one key, leave the result
-    # alone.  Each key represents a different nest (with a blank string for the base),
-    # and the value is the highest point in the expression tree where the expression
-    # was still within a single nest.
+    result = {}
+    
+    if isinstance(node, ast.Attribute):
+        # For attribute access (like nested.col), check if it's a nested reference
+        if isinstance(node.value, ast.Name):
+            nest_name = node.value.id
+            result[nest_name] = parents + [node]
+        # Continue traversal
+        child_result = _subexprs_by_nest(parents + [node], node.value)
+        for k, v in child_result.items():
+            result.setdefault(k, []).extend(v)
+            
+    elif isinstance(node, ast.Name):
+        # Base column reference - use empty string as key
+        result[""] = parents + [node]
+        
+    elif isinstance(node, (ast.BinOp, ast.UnaryOp, ast.Compare, ast.Call)):
+        # For operations, continue traversal on all child nodes
+        for field in ast.iter_fields(node):
+            for child in field[1] if isinstance(field[1], list) else [field[1]]:
+                if isinstance(child, ast.AST):
+                    child_result = _subexprs_by_nest(parents + [node], child)
+                    for k, v in child_result.items():
+                        result.setdefault(k, []).extend(v)
+                        
+    elif isinstance(node, ast.Assign):
+        # For assignments, check the target and value
+        for target in node.targets:
+            child_result = _subexprs_by_nest(parents + [node], target)
+            for k, v in child_result.items():
+                result.setdefault(k, []).extend(v)
+        child_result = _subexprs_by_nest(parents + [node], node.value)
+        for k, v in child_result.items():
+            result.setdefault(k, []).extend(v)
+            
+    elif isinstance(node, ast.Subscript):
+        # For subscripts, check both value and slice
+        child_result = _subexprs_by_nest(parents + [node], node.value)
+        for k, v in child_result.items():
+            result.setdefault(k, []).extend(v)
+        if node.slice:
+            child_result = _subexprs_by_nest(parents + [node], node.slice)
+            for k, v in child_result.items():
+                result.setdefault(k, []).extend(v)
+                
     return result
 
 
