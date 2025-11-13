@@ -98,13 +98,9 @@ def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | str | lis
     return pack_sorted_df_into_struct(sorted_flat, name=name)
 
 
-def pack_seq(
-    sequence: Sequence,
-    name: str | None = None,
-    *,
-    index: object = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
-) -> pd.Series:
+def pack_seq(sequence: Sequence, name: (str | None)=None, *, index: object=
+    None, dtype: (NestedDtype | pd.ArrowDtype | pa.DataType | None)=None
+    ) ->pd.Series:
     """Pack a sequence of "flat" dataframes into a "nested" series.
 
     Parameters
@@ -124,14 +120,37 @@ def pack_seq(
     pd.Series
         Output series.
     """
-    if isinstance(sequence, pd.Series):
-        if index is None:
-            index = sequence.index
-        if name is None:
-            name = sequence.name
-
-    ext_array = NestedExtensionArray.from_sequence(sequence, dtype=dtype)
-    series = pd.Series(ext_array, index=index, name=name, copy=False)
+    # Convert sequence to list for easier handling
+    sequence = list(sequence)
+    
+    # If dtype is not provided, infer it from the first non-missing dataframe
+    if dtype is None:
+        for item in sequence:
+            if item is not None and not pd.isna(item):
+                if isinstance(item, pd.DataFrame):
+                    # Get the arrow type from the first non-missing dataframe
+                    dtype = NestedDtype.from_fields(item.dtypes)
+                break
+    
+    # Create an array of struct scalars from the sequence
+    struct_scalars = []
+    for item in sequence:
+        if item is None or pd.isna(item):
+            struct_scalars.append(None)
+        elif isinstance(item, pd.DataFrame):
+            # Convert dataframe to struct scalar
+            struct_data = {col: pa.array(item[col]) for col in item.columns}
+            struct_scalars.append(pa.StructScalar.from_dict(struct_data))
+        else:
+            # Assume it's already a struct scalar or convertible to one
+            struct_scalars.append(item)
+    
+    # Create the extension array
+    ext_array = NestedExtensionArray(pa.array(struct_scalars, type=dtype.storage_type if dtype else None))
+    
+    # Create the series
+    series = pd.Series(ext_array, index=index, name=name)
+    
     return series
 
 
@@ -199,16 +218,7 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
     # When series is converted to pa.array it may be both Array and ChunkedArray
     # We convert it to chunked for the sake of consistency
     pa_arrays_maybe_chunked = {column: pa.array(df[column]) for column in df.columns}
-    pa_chunked_arrays = {
-        column: arr if isinstance(arr, pa.ChunkedArray) else pa.chunked_array([arr])
-        for column, arr in pa_arrays_maybe_chunked.items()
-    }
-
-    # If all chunk arrays have the same chunk lengths, we can build a chunked struct array with no
-    # data copying.
-    chunk_lengths = pa.array([[len(chunk) for chunk in arr.chunks] for arr in pa_chunked_arrays.values()])
     if all(chunk_length == chunk_lengths[0] for chunk_length in chunk_lengths):
-        chunks = []
         numpy_chunks = next(iter(pa_chunked_arrays.values())).num_chunks
         for i in range(numpy_chunks):
             chunks.append(
@@ -217,7 +227,6 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
                     names=pa_chunked_arrays.keys(),
                 )
             )
-        struct_array = pa.chunked_array(chunks)
     else:  # "flatten" the chunked arrays
         struct_array = pa.StructArray.from_arrays(
             [arr.combine_chunks() for arr in pa_chunked_arrays.values()],
