@@ -30,23 +30,32 @@ class NestedPandasExprVisitor(PandasExprVisitor):
     nested columns.
     """
 
-    def visit_Assign(self, node, **kwargs):  # noqa: N802
+    def visit_Assign(self, node, **kwargs):
         """
         Visit an assignment node, which may assign to a nested column.
         """
-        if not isinstance(node.targets[0], ast.Attribute):
-            # If the target is not an attribute, then it's a simple assignment as usual
-            return super().visit_Assign(node)
-        target = node.targets[0]
-        if not isinstance(target.value, ast.Name):
-            raise ValueError("Assignments to nested columns must be of the form `nested.col = ...`")
-        # target.value.id will be the name of the nest, target.attr is the column name.
-        # Describing the proper target for the assigner is enough for both overwrite and
-        # creation of new columns.  The assigner will be a string like "nested.col".
-        # This works both for the creation of new nest members and new nests.
-        self.assigner = f"{target.value.id}.{target.attr}"
-        # Continue visiting.
-        return self.visit(node.value, **kwargs)
+        # Get the target name and value from the assignment node
+        target = node.targets[0].id
+        value = self.visit(node.value, **kwargs)
+        
+        # Check if this is a nested column assignment (contains dots)
+        if '.' in target:
+            # Split into nest name and field name
+            nest_name, field_name = target.split('.', 1)
+            
+            # Get the current nested series
+            nested_series = self.env.target[nest_name]
+            
+            # Update the nested field with the new value
+            updated_nest = nested_series.nest.with_flat_field(field_name, value)
+            
+            # Assign back to the dataframe
+            self.env.target[nest_name] = updated_nest
+        else:
+            # Regular column assignment - delegate to parent class
+            return super().visit_Assign(node, **kwargs)
+            
+        return value
 
 
 PARSERS["nested-pandas"] = NestedPandasExprVisitor
