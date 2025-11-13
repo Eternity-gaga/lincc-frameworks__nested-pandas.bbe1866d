@@ -74,7 +74,7 @@ class NestSeriesAccessor(Mapping):
 
         return pd.DataFrame(list_series)
 
-    def to_flat(self, fields: list[str] | None = None) -> pd.DataFrame:
+    def to_flat(self, fields: (list[str] | None)=None) ->pd.DataFrame:
         """Convert nested series into dataframe of flat arrays
 
         Parameters
@@ -87,30 +87,13 @@ class NestSeriesAccessor(Mapping):
         pd.DataFrame
             Dataframe of flat arrays.
         """
-        fields = fields if fields is not None else list(self._series.array.field_names)
+        fields = fields if fields is not None else self.fields
         if len(fields) == 0:
-            raise ValueError("Cannot flatten a struct with no fields")
-
-        index = pd.Series(self.get_flat_index(), name=self._series.index.name)
-
-        flat_chunks = defaultdict(list)
-        for chunk in self._series.array._chunked_array.iterchunks():
-            struct_array = cast(pa.StructArray, chunk)
-            for field in fields:
-                list_array = cast(pa.ListArray, struct_array.field(field))
-                flat_array = list_array.flatten()
-                flat_chunks[field].append(flat_array)
+            raise ValueError("Cannot convert a struct with no fields to flat arrays")
 
         flat_series = {}
-        for field, chunks in flat_chunks.items():
-            chunked_array = pa.chunked_array(chunks)
-            flat_series[field] = pd.Series(
-                chunked_array,
-                index=pd.Series(index, name=self._series.index.name),
-                name=field,
-                copy=False,
-                dtype=pd.ArrowDtype(chunked_array.type),
-            )
+        for field in fields:
+            flat_series[field] = self.get_flat_series(field)
 
         return pd.DataFrame(flat_series)
 
