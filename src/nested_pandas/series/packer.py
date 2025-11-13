@@ -53,7 +53,6 @@ def pack(
         Output series.
     """
     if isinstance(obj, pd.DataFrame):
-        nested = pack_flat(obj, name=name, on=on)
         if index is not None:
             nested.index = index
         return nested
@@ -313,7 +312,7 @@ def view_sorted_series_as_list_array(
     )
 
 
-def calculate_sorted_index_offsets(index: pd.Index) -> np.ndarray:
+def calculate_sorted_index_offsets(index: pd.Index) ->np.ndarray:
     """Calculate the offsets of the pre-sorted index values.
 
     Parameters
@@ -327,15 +326,16 @@ def calculate_sorted_index_offsets(index: pd.Index) -> np.ndarray:
         Output array of offsets, one element more than the number of unique
         index values.
     """
-    if not index.is_monotonic_increasing:
-        raise ValueError("The index must be sorted")
-
-    # pd.Index.duplicated returns False for the first occurance and True for all others.
-    # So our offsets would be indexes of these False values with the array length in the end.
-    offset_but_last = np.nonzero(~index.duplicated(keep="first"))[0]
-    offset = np.append(offset_but_last, len(index))
-
-    # Arrow uses int32 for offsets
-    offset = offset.astype(np.int32)
-
-    return offset
+    if len(index) == 0:
+        return np.array([0])
+    
+    # Get the index values as numpy array
+    values = index.values
+    
+    # Find where the values change (since index is sorted)
+    changes = np.where(np.diff(values) != 0)[0] + 1
+    
+    # Add start and end positions
+    offsets = np.concatenate([[0], changes, [len(index)]])
+    
+    return offsets.astype(np.int64)
