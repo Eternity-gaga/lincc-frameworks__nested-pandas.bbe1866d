@@ -260,9 +260,7 @@ class NestedFrame(pd.DataFrame):
         """returns a dictionary of columns for each base/nested dataframe"""
         all_columns = {"base": self.columns}
         for column in self.columns:
-            if isinstance(self.dtypes[column], NestedDtype):
-                nest_cols = self[column].nest.fields
-                all_columns[column] = nest_cols
+            pass
         return all_columns
 
     @property
