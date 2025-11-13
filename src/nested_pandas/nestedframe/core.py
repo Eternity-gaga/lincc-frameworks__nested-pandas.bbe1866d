@@ -183,10 +183,6 @@ def _subexprs_by_nest(parents: list, node) -> dict[str, list]:
     it can be used to detect whether an expression is suitably structured
     for evaluation: the returned dictionary should have a single key.
     """
-    if isinstance(node, ops.Term) and not isinstance(node, ops.Constant):
-        if isinstance(node.value, _SeriesFromNest):
-            return {node.value.nest_name: parents}
-        return {getattr(node, "upper_name", ""): parents}
     if not isinstance(node, ops.Op):
         return {}
     sources = [getattr(node, "lhs", None), getattr(node, "rhs", None)]
