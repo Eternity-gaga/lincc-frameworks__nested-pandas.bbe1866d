@@ -939,7 +939,7 @@ class NestedFrame(pd.DataFrame):
         results = [func(*cols, *extra_args, **kwargs) for cols in zip(*iterators)]
         return NestedFrame(results, index=self.index)
 
-    def to_parquet(self, path, by_layer=False, **kwargs) -> None:
+    def to_parquet(self, path, by_layer=False, **kwargs) ->None:
         """Creates parquet file(s) with the data of a NestedFrame, either
         as a single parquet file where each nested dataset is packed into its
         own column or as an individual parquet file for each layer.
@@ -967,21 +967,20 @@ class NestedFrame(pd.DataFrame):
         None
         """
         if not by_layer:
-            # We just defer to the pandas to_parquet method if we're not writing by layer
-            # or there is only one layer in the NestedFrame.
-            super().to_parquet(path, engine="pyarrow", **kwargs)
+            # Write entire NestedFrame to single parquet file
+            self.to_pandas().to_parquet(path, engine='pyarrow', **kwargs)
         else:
-            # If we're writing by layer, path must be an existing directory
-            if not os.path.isdir(path):
-                raise ValueError("The provided path must be an existing directory if by_layer=True")
-
-            # Write the base layer to a parquet file
-            base_frame = self.drop(columns=self.nested_columns, inplace=False)
-            base_frame.to_parquet(os.path.join(path, "base.parquet"), by_layer=False, **kwargs)
-
-            # Write each nested layer to a parquet file
-            for layer in self.all_columns:
-                if layer != "base":
-                    path_layer = os.path.join(path, f"{layer}.parquet")
-                    self[layer].nest.to_flat().to_parquet(path_layer, engine="pyarrow", **kwargs)
-        return None
+            # Ensure path is a directory and exists
+            os.makedirs(path, exist_ok=True)
+        
+            # Write base layer
+            base_path = os.path.join(path, "base.parquet")
+            base_cols = [col for col in self.columns if col not in self.nested_columns]
+            if base_cols:
+                self[base_cols].to_pandas().to_parquet(base_path, engine='pyarrow', **kwargs)
+        
+            # Write each nested layer
+            for nest in self.nested_columns:
+                nest_path = os.path.join(path, f"{nest}.parquet")
+                flat_nest = self[nest].nest.to_flat()
+                flat_nest.to_parquet(nest_path, engine='pyarrow', **kwargs)
