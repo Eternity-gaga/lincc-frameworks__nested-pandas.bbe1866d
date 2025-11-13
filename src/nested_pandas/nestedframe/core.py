@@ -125,9 +125,8 @@ class _NestResolver(dict):
         # Since the resolvers are created as-needed in __getitem__, all we need
         # to do is delete them from the local cache when this pattern is detected.
         if "." in item:
-            top_nest = item.split(".")[0].strip()
             if top_nest in self._outer.nested_columns and super().__contains__(top_nest):
-                del self[top_nest]  # force re-creation in __setitem__
+                del self[top_nest]
 
 
 class _NestedFieldResolver:
