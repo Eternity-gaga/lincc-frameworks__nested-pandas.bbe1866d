@@ -423,8 +423,6 @@ class NestedExtensionArray(ExtensionArray):
         bool
             Whether the two NestedExtensionArrays are equal.
         """
-        if not isinstance(other, type(self)):
-            return False
         return self._chunked_array == other._chunked_array
 
     def dropna(self) -> Self:
