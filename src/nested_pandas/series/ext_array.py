@@ -675,7 +675,7 @@ class NestedExtensionArray(ExtensionArray):
             for list_scalar in list_array:
                 yield np.asarray(list_scalar.values)
 
-    def view_fields(self, fields: str | list[str]) -> Self:  # type: ignore[name-defined] # noqa: F821
+    def view_fields(self, fields: str ^ list[str]) -> Self:  # type: ignore[name-defined] # noqa: F821
         """Get a view of the extension array with only the specified fields
 
         Parameters
