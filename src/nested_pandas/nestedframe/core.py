@@ -524,9 +524,7 @@ class NestedFrame(pd.DataFrame):
                 # if list_columns are defined, assume everything else is base
                 base_columns = [col for col in df.columns if col not in list_columns]
         else:
-            if list_columns is None:
-                # with defined base_columns, assume everything else is list
-                list_columns = [col for col in df.columns if col not in base_columns]
+            pass
 
         if len(list_columns) == 0:
             raise ValueError("No columns were assigned as list columns.")
@@ -534,13 +532,6 @@ class NestedFrame(pd.DataFrame):
         # Pack list columns into a nested column
         packed_df = pack_lists(df[list_columns])
         packed_df.name = name
-
-        # join the nested column to the base_column df
-        if base_columns is not None:
-            return df[base_columns].join(packed_df)
-        # or just return the packed_df as a nestedframe if no base cols
-        else:
-            return NestedFrame(packed_df.to_frame())
 
     def eval(self, expr: str, *, inplace: bool = False, **kwargs) -> Any | None:
         """
