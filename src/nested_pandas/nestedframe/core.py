@@ -83,13 +83,6 @@ class _NestResolver(dict):
     evaluation.
     """
 
-    def __init__(self, outer: NestedFrame):
-        self._outer = outer
-        super().__init__()
-        # Pre-load the field resolvers for all columns which are known at present.
-        for column in outer.nested_columns:
-            self._initialize_column_resolver(column, outer)
-
     def _initialize_column_resolver(self, column: str, outer: NestedFrame):
         """
         Initialize a resolver for the given nested column, and also an alias
@@ -127,7 +120,7 @@ class _NestResolver(dict):
         if "." in item:
             top_nest = item.split(".")[0].strip()
             if top_nest in self._outer.nested_columns and super().__contains__(top_nest):
-                del self[top_nest]  # force re-creation in __setitem__
+                del self[top_nest]
 
 
 class _NestedFieldResolver:
