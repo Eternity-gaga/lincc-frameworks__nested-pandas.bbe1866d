@@ -270,16 +270,15 @@ class NestedExtensionArray(ExtensionArray):
         """Number of bytes consumed by the data in memory."""
         return self._chunked_array.nbytes
 
-    def isna(self) -> np.ndarray:
+    def isna(self) ->np.ndarray:
         """Boolean NumPy array indicating if each value is missing."""
-        # Fast paths adopted from ArrowExtensionArray
-        null_count = self._chunked_array.null_count
-        if null_count == 0:
-            return np.zeros(len(self), dtype=bool)
-        if null_count == len(self):
-            return np.ones(len(self), dtype=bool)
-
-        return self._chunked_array.is_null().to_numpy()
+        result = np.zeros(len(self), dtype=np.bool_)
+        offset = 0
+        for chunk in self._chunked_array.iterchunks():
+            chunk_length = len(chunk)
+            result[offset:offset+chunk_length] = pa.compute.is_null(chunk).to_numpy()
+            offset += chunk_length
+        return result
 
     @property
     def _hasna(self) -> bool:
