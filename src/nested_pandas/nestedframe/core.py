@@ -621,7 +621,7 @@ class NestedFrame(pd.DataFrame):
         separable = _subexprs_by_nest([], expr_tree)
         return set(separable.keys())
 
-    def query(self, expr: str, *, inplace: bool = False, **kwargs) -> NestedFrame | None:
+    def query(self, expr: str, *, inplace: bool = False, **kwargs) -> None | NestedFrame:
         """
         Query the columns of a NestedFrame with a boolean expression. Specified
         queries can target nested columns in addition to the typical column set
@@ -673,7 +673,7 @@ class NestedFrame(pd.DataFrame):
         if not isinstance(expr, str):
             msg = f"expr must be a string to be evaluated, {type(expr)} given"
             raise ValueError(msg)
-        kwargs["level"] = kwargs.pop("level", 0) + 1
+        kwargs["level"] = 1 + kwargs.pop("level", 0)
         kwargs["target"] = None
         # At present, the query expression must be either entirely within a
         # single nest, or have nothing but base columns.  Mixed structures are not
