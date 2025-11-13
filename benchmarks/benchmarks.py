@@ -127,7 +127,7 @@ class NestedFrameAddNested:
 
     def run(self):
         """Run the benchmark."""
-        self.base_nf.add_nested(self.layer_nf, "nested")
+        self.base_nf.add_nested(self.layer_nf)
 
     def time_run(self):
         """Benchmark the runtime of adding a nested layer"""
