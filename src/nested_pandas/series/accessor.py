@@ -37,7 +37,7 @@ class NestSeriesAccessor(Mapping):
         if not isinstance(dtype, NestedDtype):
             raise AttributeError(f"Can only use .nest accessor with a Series of NestedDtype, got {dtype}")
 
-    def to_lists(self, fields: list[str] | None = None) -> pd.DataFrame:
+    def to_lists(self, fields: None | list[str] = None) -> pd.DataFrame:
         """Convert nested series into dataframe of list-array columns
 
         Parameters
