@@ -183,7 +183,7 @@ class NestedExtensionArray(ExtensionArray):
         if len(key) == 0:
             return
 
-        argsort: np.ndarray | None = None
+        argsort: None | np.ndarray = None
         if key.dtype.kind in "iu":
             _, argsort = np.unique(key, return_index=True)
             np_mask = np.zeros(len(self), dtype=np.bool_)
