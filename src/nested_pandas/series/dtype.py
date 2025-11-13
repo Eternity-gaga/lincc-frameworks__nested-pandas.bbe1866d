@@ -49,7 +49,7 @@ class NestedDtype(ExtensionDtype):
         return NestedExtensionArray
 
     @classmethod
-    def construct_from_string(cls, string: str) -> Self:  # type: ignore[name-defined] # noqa: F821
+    def construct_from_string(cls, string: str) ->Self:
         """Construct NestedDtype from a string representation.
 
         This works only for simple types, i.e. non-parametric pyarrow types.
@@ -74,38 +74,48 @@ class NestedDtype(ExtensionDtype):
             are parametric pyarrow types.
         """
         if not string.startswith("nested<") or not string.endswith(">"):
-            raise TypeError("Not a valid nested type string, expected 'nested<...>'")
-        fields_str = string.removeprefix("nested<").removesuffix(">")
-
-        field_strings = fields_str.split(", ")
-
+            raise TypeError(f"Invalid nested type string: {string}")
+    
+        inner = string[7:-1].strip()
+        if not inner:
+            return cls(pa.struct([]))
+    
         fields = {}
-        for field_string in field_strings:
+        for field_def in inner.split(","):
+            field_def = field_def.strip()
+            if not field_def:
+                continue
+            
             try:
-                field_name, field_type = field_string.split(": ", maxsplit=1)
+                name_part, type_part = field_def.split(":", 1)
+                field_name = name_part.strip()
+                type_str = type_part.strip()
+            
+                if not type_str.startswith("[") or not type_str.endswith("]"):
+                    raise TypeError(f"Invalid type specification for field {field_name}: {type_str}")
+            
+                arrow_type_str = type_str[1:-1].strip()
+                try:
+                    arrow_type = getattr(pa, arrow_type_str)()
+                except AttributeError:
+                    # Try with alternative names
+                    type_map = {
+                        "int64": "int64",
+                        "float64": "float64",
+                        "double": "float64",
+                        "string": "utf8",
+                        "bool": "bool",
+                        "int32": "int32",
+                        "float32": "float32",
+                    }
+                    if arrow_type_str not in type_map:
+                        raise TypeError(f"Unsupported arrow type: {arrow_type_str}")
+                    arrow_type = getattr(pa, type_map[arrow_type_str])()
+            
+                fields[field_name] = arrow_type
             except ValueError as e:
-                raise TypeError(
-                    "Not a valid nested type string, expected 'nested<x: [type], ...>', got invalid field "
-                    f"string '{field_string}'"
-                ) from e
-            if not field_type.startswith("[") or not field_type.endswith("]"):
-                raise TypeError(
-                    "Not a valid nested type string, expected 'nested<x: [type], ...>', got invalid field "
-                    f"type string '{field_type}'"
-                )
-
-            value_type = field_type.removeprefix("[").removesuffix("]")
-            # We follow ArrowDtype implementation heere and do not try to parse complex types
-            try:
-                pa_value_type = pa.type_for_alias(value_type)
-            except ValueError as e:
-                raise TypeError(
-                    f"Parsing pyarrow specific parameters in the string is not supported yet: {value_type}. "
-                    "Please use NestedDtype() or NestedDtype.from_fields() instead."
-                ) from e
-
-            fields[field_name] = pa_value_type
-
+                raise TypeError(f"Invalid field definition: {field_def}") from e
+    
         return cls.from_fields(fields)
 
     # ArrowDtype would return None so we do
