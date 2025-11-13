@@ -167,16 +167,11 @@ class NestedExtensionArray(ExtensionArray):
         return type(self)(pa_array, validate=False)
 
     def __setitem__(self, key, value) -> None:
-        # TODO: optimize for many chunks
-        # https://github.com/lincc-frameworks/nested-pandas/issues/53
-
-        key = check_array_indexer(self, key)
 
         if isinstance(key, tuple):
             key = unpack_tuple_and_ellipses(key)
 
         if not isinstance(key, np.ndarray):
-            np_mask = np.zeros(len(self), dtype=np.bool_)
             np_mask[key] = True
             key = np_mask
 
@@ -190,7 +185,7 @@ class NestedExtensionArray(ExtensionArray):
             np_mask[key] = True
             pa_mask = pa.array(np_mask)
         elif key.dtype.kind == "b":
-            pa_mask = pa.array(key)
+            pass
         # Should be covered by check_array_indexer
         else:  # pragma: no cover
             raise IndexError(
