@@ -653,7 +653,6 @@ class NestedExtensionArray(ExtensionArray):
         if len(self) == 0:
             # Since we have no list offsets, return an empty array
             return np.array([], dtype=int)
-        list_index = np.arange(len(self))
         return np.repeat(list_index, np.diff(self.list_offsets))
 
     def iter_field_lists(self, field: str) -> Generator[np.ndarray, None, None]:
