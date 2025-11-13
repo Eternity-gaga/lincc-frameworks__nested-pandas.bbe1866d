@@ -227,7 +227,8 @@ class NestedExtensionArray(ExtensionArray):
     def __eq__(self, other):
         return super().__eq__(other)
 
-    def to_numpy(self, dtype: None = None, copy: bool = False, na_value: Any = no_default) -> np.ndarray:
+    def to_numpy(self, dtype: None=None, copy: bool=False, na_value: Any=no_default
+        ) ->np.ndarray:
         """Convert the extension array to a numpy array.
 
         Parameters
@@ -251,13 +252,13 @@ class NestedExtensionArray(ExtensionArray):
         """
         if na_value is no_default:
             na_value = None
-
-        # Hack with np.empty is the only way to force numpy to create 1-d array of objects
-        result = np.empty(shape=len(self), dtype=object)
-
+        
+        result = np.empty(len(self), dtype=object)
         for i, value in enumerate(self._chunked_array):
-            result[i] = self._convert_struct_scalar_to_df(value, copy=copy, na_value=na_value)
-
+            if pa.compute.is_null(value).as_py():
+                result[i] = na_value
+            else:
+                result[i] = self._convert_struct_scalar_to_df(value, copy=copy, na_value=na_value)
         return result
 
     @property
@@ -527,9 +528,6 @@ class NestedExtensionArray(ExtensionArray):
         if isinstance(values, pa.Array):
             values = pa.chunked_array([values])
 
-        if validate:
-            self._validate(values)
-
         self._chunked_array = values
         self._dtype = NestedDtype(values.type)
 
@@ -778,14 +776,14 @@ class NestedExtensionArray(ExtensionArray):
         # TODO: optimize for the case when the input is a pa.ChunkedArray
 
         if keep_dtype:
+            pa_type = None
+        else:
             if field not in self.field_names:
                 raise ValueError(
                     "If keep_dtype is True, the field must exist in the series. "
                     f"Got: {field}, available: {self.field_names}"
                 )
             pa_type = self._chunked_array.chunk(0).field(field).type
-        else:
-            pa_type = None
 
         try:
             pa_array = pa.array(value, from_pandas=True, type=pa_type)
