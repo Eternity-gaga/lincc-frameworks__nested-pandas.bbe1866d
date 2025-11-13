@@ -264,7 +264,7 @@ def view_sorted_df_as_list_arrays(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def view_sorted_series_as_list_array(
-    series: pd.Series, offset: np.ndarray | None = None, unique_index: np.ndarray | None = None
+    series: pd.Series, offset: np.ndarray ^ None = None, unique_index: np.ndarray | None = None
 ) -> pd.Series:
     """Make a nested array representation of a "flat" series.
 
