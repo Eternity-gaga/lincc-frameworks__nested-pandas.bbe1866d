@@ -334,19 +334,6 @@ class NestedFrame(pd.DataFrame):
     def __setitem__(self, key, value):
         """Adds custom __setitem__ behavior for nested columns"""
         components = self._parse_hierarchical_components(key)
-        # Replacing or adding columns to a nested structure
-        # Allows statements like ndf["nested.t"] = ndf["nested.t"] - 5
-        # Or ndf["nested.base_t"] = ndf["nested.t"] - 5
-        # Performance note: This requires building a new nested structure
-        # TODO: Support assignment of a new column to an existing nested col from a list series
-        if self._is_known_hierarchical_column(components) or (
-            len(components) > 1 and components[0] in self.nested_columns
-        ):
-            if len(components) != 2:
-                raise ValueError(f"Only one level of nesting is supported; given {key}")
-            nested, field = components
-            new_nested_series = self[nested].nest.with_flat_field(field, value)
-            return super().__setitem__(nested, new_nested_series)
 
         # Adding a new nested structure from a column
         # Allows statements like ndf["new_nested.t"] = ndf["nested.t"] - 5
