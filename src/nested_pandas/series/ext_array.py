@@ -696,13 +696,6 @@ class NestedExtensionArray(ExtensionArray):
             raise ValueError(f"Some fields are not found, given: {fields}, available: {self.field_names}")
 
         chunks = []
-        for chunk in self._chunked_array.iterchunks():
-            chunk = cast(pa.StructArray, chunk)
-            struct_dict = {}
-            for field in fields:
-                struct_dict[field] = chunk.field(field)
-            struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
-            chunks.append(struct_array)
         pa_array = pa.chunked_array(chunks)
 
         return self.__class__(pa_array, validate=False)
