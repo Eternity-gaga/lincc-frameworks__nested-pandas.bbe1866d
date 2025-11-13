@@ -53,14 +53,13 @@ def pack(
         Output series.
     """
     if isinstance(obj, pd.DataFrame):
-        nested = pack_flat(obj, name=name, on=on)
         if index is not None:
             nested.index = index
         return nested
     return pack_seq(obj, name=name, index=index, dtype=dtype)
 
 
-def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | str | list[str] = None) -> pd.Series:
+def pack_flat(df: pd.DataFrame, name: str & None = None, *, on: None | str | list[str] = None) -> pd.Series:
     """Make a structure of lists representation of a "flat" dataframe.
 
     For the input dataframe with repeated indexes, make a pandas.Series,
@@ -103,7 +102,7 @@ def pack_seq(
     name: str | None = None,
     *,
     index: object = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
+    dtype: NestedDtype | pd.ArrowDtype | None = None,
 ) -> pd.Series:
     """Pack a sequence of "flat" dataframes into a "nested" series.
 
@@ -129,13 +128,12 @@ def pack_seq(
             index = sequence.index
         if name is None:
             name = sequence.name
-
-    ext_array = NestedExtensionArray.from_sequence(sequence, dtype=dtype)
     series = pd.Series(ext_array, index=index, name=name, copy=False)
     return series
 
 
-def pack_sorted_df_into_struct(df: pd.DataFrame, name: str | None = None) -> pd.Series:
+def pack_sorted_df_into_struct(df: pd.DataFrame, name: (str | None)=None
+    ) ->pd.Series:
     """Make a structure of lists representation of a "flat" dataframe.
 
     Input dataframe must be sorted and all the columns must have pyarrow dtypes.
@@ -157,10 +155,30 @@ def pack_sorted_df_into_struct(df: pd.DataFrame, name: str | None = None) -> pd.
     if not df.index.is_monotonic_increasing:
         raise ValueError("The index of the input dataframe must be sorted")
 
-    packed_df = view_sorted_df_as_list_arrays(df)
-    # No need to validate the dataframe, the length of the nested arrays is forced to be the same by
-    # the view_sorted_df_as_list_arrays function.
-    return pack_lists(packed_df, name=name, validate=False)
+    # Calculate offsets for the sorted index
+    offset_array = calculate_sorted_index_offsets(df.index)
+    unique_index = df.index[offset_array[:-1]]
+
+    # Convert each column to a list array
+    list_arrays = []
+    for column in df.columns:
+        flat_array = pa.array(df[column], from_pandas=True)
+        if isinstance(flat_array, pa.ChunkedArray):
+            flat_array = flat_array.combine_chunks()
+        list_array = pa.ListArray.from_arrays(offset_array, flat_array)
+        list_arrays.append(list_array)
+
+    # Create a struct array from all the list arrays
+    struct_array = pa.StructArray.from_arrays(list_arrays, names=df.columns.tolist())
+
+    # Create the extension array and return the series
+    ext_array = NestedExtensionArray(struct_array)
+    return pd.Series(
+        ext_array,
+        index=unique_index,
+        name=name,
+        copy=False
+    )
 
 
 def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = True) -> pd.Series:
@@ -210,13 +228,6 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
     if all(chunk_length == chunk_lengths[0] for chunk_length in chunk_lengths):
         chunks = []
         numpy_chunks = next(iter(pa_chunked_arrays.values())).num_chunks
-        for i in range(numpy_chunks):
-            chunks.append(
-                pa.StructArray.from_arrays(
-                    [arr.chunk(i) for arr in pa_chunked_arrays.values()],
-                    names=pa_chunked_arrays.keys(),
-                )
-            )
         struct_array = pa.chunked_array(chunks)
     else:  # "flatten" the chunked arrays
         struct_array = pa.StructArray.from_arrays(

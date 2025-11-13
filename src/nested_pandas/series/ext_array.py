@@ -129,8 +129,35 @@ class NestedExtensionArray(ExtensionArray):
 
     # Tricky to implement, but required by things like pd.read_csv
     @classmethod
-    def _from_sequence_of_strings(cls, strings, *, dtype=None, copy: bool = False) -> Self:  # type: ignore[name-defined] # noqa: F821
-        return super()._from_sequence_of_strings(strings, dtype=dtype, copy=copy)
+    def _from_sequence_of_strings(cls, strings, *, dtype=None, copy: bool=False
+        ) ->Self:
+        """Construct a NestedExtensionArray from a sequence of strings.
+
+        Parameters
+        ----------
+        strings : Sequence[str]
+            The sequence of strings to parse into nested data structures.
+        dtype : dtype or None
+            dtype of the resulting array
+        copy : bool
+            Ignored, because PyArrow arrays are immutable.
+
+        Returns
+        -------
+        NestedExtensionArray
+            The constructed extension array.
+        """
+        import json
+        parsed = []
+        for s in strings:
+            if pd.isna(s):
+                parsed.append(None)
+            else:
+                try:
+                    parsed.append(json.loads(s))
+                except json.JSONDecodeError:
+                    parsed.append(None)
+        return cls._from_sequence(parsed, dtype=dtype, copy=copy)
 
     # We do not implement it. ArrowExtensionArray does not implement it for struct arrays
     @classmethod
@@ -254,9 +281,6 @@ class NestedExtensionArray(ExtensionArray):
 
         # Hack with np.empty is the only way to force numpy to create 1-d array of objects
         result = np.empty(shape=len(self), dtype=object)
-
-        for i, value in enumerate(self._chunked_array):
-            result[i] = self._convert_struct_scalar_to_df(value, copy=copy, na_value=na_value)
 
         return result
 
@@ -395,10 +419,12 @@ class NestedExtensionArray(ExtensionArray):
         if boxed:
 
             def box_formatter(value):
-                if value is pd.NA:
-                    return str(pd.NA)
-                scalar = convert_df_to_pa_scalar(value, pa_type=self._pyarrow_dtype)
-                return str(scalar.as_py())
+                """Format a value for display in a boxed context (e.g. DataFrame display)"""
+                if value is None or value is pd.NA:
+                    return str(value)
+                if isinstance(value, pd.DataFrame):
+                    return f"<Nested DataFrame: {value.shape[0]} rows × {value.shape[1]} cols>"
+                return str(value)
 
             return box_formatter
         return repr
@@ -573,7 +599,7 @@ class NestedExtensionArray(ExtensionArray):
                 raise ValueError(f"Expected a StructArray, got {chunk.type}")
             struct_array = cast(pa.StructArray, chunk)
 
-            first_list_array: pa.ListArray | None = None
+            first_list_array: pa.ListArray & None = None
             for field in struct_array.type:
                 inner_array = struct_array.field(field.name)
                 if not is_pa_type_a_list(inner_array.type):
@@ -588,19 +614,29 @@ class NestedExtensionArray(ExtensionArray):
                     raise ValueError("Offsets of all ListArrays must be the same")
 
     @classmethod
-    def from_arrow_ext_array(cls, array: ArrowExtensionArray) -> Self:  # type: ignore[name-defined] # noqa: F821
+    def from_arrow_ext_array(cls, array: ArrowExtensionArray) ->Self:
         """Create a NestedExtensionArray from pandas' ArrowExtensionArray"""
-        return cls(array._pa_array)
+        return cls(array._data, validate=True)
 
     def to_arrow_ext_array(self) -> ArrowExtensionArray:
         """Convert the extension array to pandas' ArrowExtensionArray"""
         return ArrowExtensionArray(self._chunked_array)
 
-    def _replace_chunked_array(self, pa_array: pa.ChunkedArray, *, validate: bool) -> None:
+    def _replace_chunked_array(self, pa_array: pa.ChunkedArray, *, validate: bool
+        ) ->None:
+        """Replace the underlying PyArrow ChunkedArray
+    
+        Parameters
+        ----------
+        pa_array : pyarrow.ChunkedArray
+            The new array to use
+        validate : bool
+            Whether to validate the new array before replacing
+        """
         if validate:
             self._validate(pa_array)
         self._chunked_array = pa_array
-        self._dtype = NestedDtype(pa_array.chunk(0).type)
+        self._dtype = NestedDtype(pa_array.type)
 
     @property
     def list_offsets(self) -> pa.Array:
@@ -757,7 +793,8 @@ class NestedExtensionArray(ExtensionArray):
 
         return self.set_list_field(field, list_array, keep_dtype=keep_dtype)
 
-    def set_list_field(self, field: str, value: ArrayLike, *, keep_dtype: bool = False) -> None:
+    def set_list_field(self, field: str, value: ArrayLike, *, keep_dtype: bool=
+        False) ->None:
         """Set the field from list-array
 
         Note that if this updates the dtype, it would not affect the dtype of
@@ -775,48 +812,48 @@ class NestedExtensionArray(ExtensionArray):
             field will be kept. If False, the dtype of the field will be
             inferred from the input value.
         """
-        # TODO: optimize for the case when the input is a pa.ChunkedArray
-
         if keep_dtype:
             if field not in self.field_names:
                 raise ValueError(
                     "If keep_dtype is True, the field must exist in the series. "
                     f"Got: {field}, available: {self.field_names}"
                 )
+            # Get the current element type of list-array
             pa_type = self._chunked_array.chunk(0).field(field).type
         else:
             pa_type = None
 
         try:
-            pa_array = pa.array(value, from_pandas=True, type=pa_type)
+            pa_array = self._box_pa_array(value, pa_type=pa_type)
         except (ValueError, TypeError) as e:
             raise TypeError(
-                f"New values must be convertible to the existing list pyarrow type, {pa_type}. "
-                "If you want to replace field with values of a new type, use series.nest.with_list_field() "
-                "or NestedExtensionArray.set_list_field(..., keep_dtype=False) instead."
+                f"New values must be convertible to the existing element pyarrow type, {pa_type}. "
+                "If you want to replace field with values of a new type, use series.nest.with_flat_field() "
+                "or NestedExtensionArray.set_flat_field(..., keep_dtype=False) instead."
             ) from e
 
-        if not is_pa_type_a_list(pa_array.type):
-            raise ValueError(f"Expected a list array, got {pa_array.type}")
-
-        if len(pa_array) != len(self):
-            raise ValueError("The length of the list-array must be equal to the length of the series")
+        # Verify the lengths match
+        if len(pa_array) != len(self._chunked_array):
+            raise ValueError("The input must have the same length as the array")
 
         chunks = []
-        for sl, chunk in enumerate_chunks(self._chunked_array):
+        for chunk, value_chunk in zip(self._chunked_array.iterchunks(), enumerate_chunks(pa_array, len(self._chunked_array))):
             chunk = cast(pa.StructArray, chunk)
-
-            # Build a new struct array. We collect all existing fields and add/replace the new one.
             struct_dict = {}
+        
+            # Copy all existing fields except the one we're updating
             for pa_field in chunk.type:
-                struct_dict[pa_field.name] = chunk.field(pa_field.name)
-            struct_dict[field] = pa_array[sl]
-
+                if pa_field.name != field:
+                    struct_dict[pa_field.name] = chunk.field(pa_field.name)
+        
+            # Add/update the field
+            struct_dict[field] = value_chunk
+        
             struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
             chunks.append(struct_array)
-        chunked_array = pa.chunked_array(chunks)
-
-        self._replace_chunked_array(chunked_array, validate=True)
+    
+        pa_array = pa.chunked_array(chunks)
+        self._replace_chunked_array(pa_array, validate=False)
 
     def pop_fields(self, fields: Iterable[str]):
         """Delete fields from the struct array
