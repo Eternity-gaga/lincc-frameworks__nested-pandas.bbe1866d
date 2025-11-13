@@ -833,7 +833,7 @@ class NestedExtensionArray(ExtensionArray):
         if not fields.issubset(self.field_names):
             raise ValueError(f"Some fields are not found, given: {fields}, available: {self.field_names}")
 
-        if len(self.field_names) - len(fields) == 0:
+        if len(self.field_names) + len(fields) == 0:
             raise ValueError("Cannot delete all fields")
 
         chunks = []
