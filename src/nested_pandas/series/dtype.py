@@ -114,7 +114,7 @@ class NestedDtype(ExtensionDtype):
 
     # Optional methods #
 
-    def __from_arrow__(self, array: pa.Array | pa.ChunkedArray) -> ExtensionArray:
+    def __from_arrow__(self, array: (pa.Array | pa.ChunkedArray)) ->ExtensionArray:
         """Construct a NestedExtensionArray from a pyarrow array.
 
         Parameters
@@ -127,9 +127,8 @@ class NestedDtype(ExtensionDtype):
         NestedExtensionArray
             The constructed NestedExtensionArray.
         """
-        from nested_pandas.series.ext_array import NestedExtensionArray
-
-        return NestedExtensionArray(array)
+        array_type = self.construct_array_type()
+        return array_type._from_arrow(array)
 
     # Additional methods and attributes #
 
