@@ -321,23 +321,7 @@ class NestSeriesAccessor(Mapping):
             if len(array) == 0:
                 return
 
-        # Set single value for all rows
-        if ndim == 0:
-            self._series.array.set_flat_field(key, value, keep_dtype=True)
-            return
-
-        if isinstance(value, pd.Series) and not self.get_flat_index().equals(value.index):
-            raise ValueError("Cannot set field with a Series of different index")
-
         pa_array = pa.array(value, from_pandas=True)
-
-        # Input is a flat array of values
-        if len(pa_array) != self.flat_length:
-            ValueError(
-                f"Cannot set field {key} with value of length {len(pa_array)}, the value is expected to be "
-                f"either a scalar, a 'flat' array of length {self.flat_length}, or a 'list' array of length "
-                f"{len(self._series)}."
-            )
 
         self._series.array.set_flat_field(key, pa_array, keep_dtype=True)
 
