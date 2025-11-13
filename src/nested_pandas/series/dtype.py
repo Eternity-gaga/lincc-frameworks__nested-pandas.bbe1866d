@@ -168,19 +168,35 @@ class NestedDtype(ExtensionDtype):
         return cls(pyarrow_dtype=pyarrow_dtype)
 
     @staticmethod
-    def _validate_dtype(pyarrow_dtype: pa.DataType) -> pa.StructType:
-        if not isinstance(pyarrow_dtype, pa.DataType):
-            raise TypeError(f"Expected a 'pyarrow.DataType' object, got {type(pyarrow_dtype)}")
-        if not pa.types.is_struct(pyarrow_dtype):
-            raise ValueError("NestedDtype can only be constructed with pyarrow struct type.")
-        pyarrow_dtype = cast(pa.StructType, pyarrow_dtype)
-
+    def _validate_dtype(pyarrow_dtype: pa.DataType) ->pa.StructType:
+        """Validate that the pyarrow dtype is a valid nested type.
+    
+        A valid nested type must be a pyarrow StructType where each field is a ListType.
+    
+        Parameters
+        ----------
+        pyarrow_dtype : pa.DataType
+            The pyarrow dtype to validate.
+        
+        Returns
+        -------
+        pa.StructType
+            The validated struct type.
+        
+        Raises
+        ------
+        TypeError
+            If the dtype is not a valid nested type.
+        """
+        if not isinstance(pyarrow_dtype, pa.StructType):
+            raise TypeError(f"Expected a pyarrow StructType, got {type(pyarrow_dtype)}")
+        
         for field in pyarrow_dtype:
             if not is_pa_type_a_list(field.type):
-                raise ValueError(
-                    "NestedDtype can only be constructed with pyarrow struct type, all fields must be list "
-                    f"type. Given struct has unsupported field {field}"
+                raise TypeError(
+                    f"All fields must be list types, but field '{field.name}' has type {field.type}"
                 )
+            
         return pyarrow_dtype
 
     @property

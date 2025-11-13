@@ -397,7 +397,6 @@ class NestedExtensionArray(ExtensionArray):
             def box_formatter(value):
                 if value is pd.NA:
                     return str(pd.NA)
-                scalar = convert_df_to_pa_scalar(value, pa_type=self._pyarrow_dtype)
                 return str(scalar.as_py())
 
             return box_formatter
@@ -553,6 +552,7 @@ class NestedExtensionArray(ExtensionArray):
         """
         return cls._from_sequence(scalars, dtype=dtype)
 
+    @property
     @property
     def _pyarrow_dtype(self) -> pa.DataType:
         """PyArrow data type of the extension array"""
@@ -778,14 +778,14 @@ class NestedExtensionArray(ExtensionArray):
         # TODO: optimize for the case when the input is a pa.ChunkedArray
 
         if keep_dtype:
+            pa_type = None
+        else:
             if field not in self.field_names:
                 raise ValueError(
                     "If keep_dtype is True, the field must exist in the series. "
                     f"Got: {field}, available: {self.field_names}"
                 )
             pa_type = self._chunked_array.chunk(0).field(field).type
-        else:
-            pa_type = None
 
         try:
             pa_array = pa.array(value, from_pandas=True, type=pa_type)
