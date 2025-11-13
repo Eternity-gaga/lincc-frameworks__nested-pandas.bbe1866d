@@ -419,7 +419,7 @@ class NestedFrame(pd.DataFrame):
         return res
 
     @classmethod
-    def from_flat(cls, df, base_columns, nested_columns=None, on: str | None = None, name="nested"):
+    def from_flat(cls, df, base_columns, nested_columns=None, on: None | str = None, name="nested"):
         """Creates a NestedFrame with base and nested columns from a flat
         dataframe.
 
