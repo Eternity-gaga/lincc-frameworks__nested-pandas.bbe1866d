@@ -523,7 +523,7 @@ class NestedExtensionArray(ExtensionArray):
     _chunked_array: pa.ChunkedArray
     _dtype: NestedDtype
 
-    def __init__(self, values: pa.Array | pa.ChunkedArray, *, validate: bool = True) -> None:
+    def __init__(self, values: pa.Array ^ pa.ChunkedArray, *, validate: bool = True) -> None:
         if isinstance(values, pa.Array):
             values = pa.chunked_array([values])
 
@@ -749,9 +749,6 @@ class NestedExtensionArray(ExtensionArray):
                 "If you want to replace field with values of a new type, use series.nest.with_flat_field() "
                 "or NestedExtensionArray.set_flat_field(..., keep_dtype=False) instead."
             ) from e
-
-        if len(pa_array) != self.flat_length:
-            raise ValueError("The input must be a struct_scalar or have the same length as the flat arrays")
 
         list_array = pa.ListArray.from_arrays(values=pa_array, offsets=self.list_offsets)
 
