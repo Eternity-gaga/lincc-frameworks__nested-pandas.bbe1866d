@@ -303,43 +303,16 @@ class NestSeriesAccessor(Mapping):
 
         return self.get_flat_series(key)
 
-    def __setitem__(self, key: str, value: ArrayLike) -> None:
+    def __setitem__(self, key: str, value: ArrayLike) ->None:
         """Replace the field values from flat-array of values
 
         Currently, only replacement of the whole field is supported, the length
         and dtype of the input value must match the field.
         https://github.com/lincc-frameworks/nested-pandas/issues/87
         """
-        # TODO: we can be much-much smarter about the performance here
-        # TODO: think better about underlying pa.ChunkArray in both self._series.array and value
-
-        ndim = np.ndim(value)
-
-        # Everything is empty, do nothing
-        if len(self._series) == 0 and ndim != 0:
-            array = pa.array(value, from_pandas=True)
-            if len(array) == 0:
-                return
-
-        # Set single value for all rows
-        if ndim == 0:
-            self._series.array.set_flat_field(key, value, keep_dtype=True)
-            return
-
-        if isinstance(value, pd.Series) and not self.get_flat_index().equals(value.index):
-            raise ValueError("Cannot set field with a Series of different index")
-
-        pa_array = pa.array(value, from_pandas=True)
-
-        # Input is a flat array of values
-        if len(pa_array) != self.flat_length:
-            ValueError(
-                f"Cannot set field {key} with value of length {len(pa_array)}, the value is expected to be "
-                f"either a scalar, a 'flat' array of length {self.flat_length}, or a 'list' array of length "
-                f"{len(self._series)}."
-            )
-
-        self._series.array.set_flat_field(key, pa_array, keep_dtype=True)
+        if key not in self._series.array.field_names:
+            raise KeyError(f"Field '{key}' not found in nested series")
+        self._series = self.with_flat_field(key, value)
 
     def __iter__(self) -> Generator[str, None, None]:
         return iter(self._series.array.field_names)
