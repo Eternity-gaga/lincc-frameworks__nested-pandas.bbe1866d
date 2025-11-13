@@ -470,8 +470,6 @@ class NestedExtensionArray(ExtensionArray):
             return value.cast(pa_type)
         if value is pd.NA or value is None:
             return pa.scalar(None, type=pa_type, from_pandas=True)
-        if isinstance(value, pd.DataFrame):
-            return convert_df_to_pa_scalar(value, pa_type=pa_type)
         return pa.scalar(value, type=pa_type, from_pandas=True)
 
     @classmethod
