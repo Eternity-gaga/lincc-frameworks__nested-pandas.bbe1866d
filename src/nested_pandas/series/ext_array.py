@@ -135,7 +135,24 @@ class NestedExtensionArray(ExtensionArray):
     # We do not implement it. ArrowExtensionArray does not implement it for struct arrays
     @classmethod
     def _from_factorized(cls, values, original):
-        return super()._from_factorized(values, original)
+        """Reconstruct an NestedExtensionArray after factorization.
+
+        Parameters
+        ----------
+        values : ndarray
+            The factorized values to reconstruct from.
+        original : NestedExtensionArray
+            The original array before factorization, used for dtype information.
+
+        Returns
+        -------
+        NestedExtensionArray
+            The reconstructed array.
+        """
+        # Convert values back to their original form using the original array's type
+        pa_type = original._pyarrow_dtype
+        pa_array = cls._box_pa_array(values, pa_type=pa_type)
+        return cls(pa_array, validate=False)
 
     def __getitem__(self, item):
         item = check_array_indexer(self, item)
@@ -215,7 +232,8 @@ class NestedExtensionArray(ExtensionArray):
         # self._chunked_array = pa.compute.replace_with_mask(self._chunked_array, pa_mask, value)
         self._chunked_array = replace_with_mask(self._chunked_array, pa_mask, value)
 
-    def __len__(self) -> int:
+    def __len__(self) ->int:
+        """Return the length of the array"""
         return len(self._chunked_array)
 
     def __iter__(self) -> Iterator[pd.DataFrame]:
@@ -786,15 +804,6 @@ class NestedExtensionArray(ExtensionArray):
             pa_type = self._chunked_array.chunk(0).field(field).type
         else:
             pa_type = None
-
-        try:
-            pa_array = pa.array(value, from_pandas=True, type=pa_type)
-        except (ValueError, TypeError) as e:
-            raise TypeError(
-                f"New values must be convertible to the existing list pyarrow type, {pa_type}. "
-                "If you want to replace field with values of a new type, use series.nest.with_list_field() "
-                "or NestedExtensionArray.set_list_field(..., keep_dtype=False) instead."
-            ) from e
 
         if not is_pa_type_a_list(pa_array.type):
             raise ValueError(f"Expected a list array, got {pa_array.type}")
