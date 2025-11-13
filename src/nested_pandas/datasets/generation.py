@@ -55,7 +55,8 @@ def generate_data(n_base, n_layer, seed=None) -> NestedFrame:
         raise TypeError("Input to n_layer is not an int or dict.")
 
 
-def generate_parquet_file(n_base, n_layer, path, file_per_layer=False, seed=None):
+def generate_parquet_file(n_base, n_layer, path, file_per_layer=False, seed
+    =None):
     """Generates a toy dataset and outputs it to one or more parquet files.
 
     Parameters
@@ -80,5 +81,23 @@ def generate_parquet_file(n_base, n_layer, path, file_per_layer=False, seed=None
     -------
     None
     """
+    # Generate the data
     nf = generate_data(n_base, n_layer, seed)
-    nf.to_parquet(path, by_layer=file_per_layer)
+    
+    if not file_per_layer:
+        # Save entire NestedFrame to single parquet file
+        nf.to_parquet(path)
+    else:
+        # Save each layer to separate parquet files in the specified directory
+        import os
+        os.makedirs(path, exist_ok=True)
+        
+        # Save base layer
+        nf.base.to_parquet(os.path.join(path, "base.parquet"))
+        
+        # Save each nested layer
+        if isinstance(n_layer, dict):
+            for layer_name in n_layer:
+                nf[layer_name].to_parquet(os.path.join(path, f"{layer_name}.parquet"))
+        elif isinstance(n_layer, int):
+            nf["nested"].to_parquet(os.path.join(path, "nested.parquet"))
