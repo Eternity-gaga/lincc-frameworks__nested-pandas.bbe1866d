@@ -115,9 +115,9 @@ class NestSeriesAccessor(Mapping):
         return pd.DataFrame(flat_series)
 
     @property
-    def flat_length(self) -> int:
+    def flat_length(self) ->int:
         """Length of the flat arrays"""
-        return self._series.array.flat_length
+        return sum(np.diff(self._series.array.list_offsets))
 
     @property
     def fields(self) -> list[str]:
