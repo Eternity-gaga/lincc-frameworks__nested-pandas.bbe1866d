@@ -33,9 +33,22 @@ class NestSeriesAccessor(Mapping):
 
     @staticmethod
     def _check_series(series):
-        dtype = series.dtype
-        if not isinstance(dtype, NestedDtype):
-            raise AttributeError(f"Can only use .nest accessor with a Series of NestedDtype, got {dtype}")
+        """Check that the series has NestedDtype
+    
+        Parameters
+        ----------
+        series : pd.Series
+            The series to check
+        
+        Raises
+        ------
+        TypeError
+            If the input is not a pandas Series or doesn't have NestedDtype
+        """
+        if not isinstance(series, pd.Series):
+            raise TypeError(f"Expected pandas Series, got {type(series)}")
+        if not isinstance(series.dtype, NestedDtype):
+            raise TypeError(f"Expected Series with NestedDtype, got {series.dtype}")
 
     def to_lists(self, fields: list[str] | None = None) -> pd.DataFrame:
         """Convert nested series into dataframe of list-array columns
