@@ -156,16 +156,36 @@ class _NestedFieldResolver:
                     self._aliases[clean_id] = column
 
     def __getattr__(self, item_name: str):
-        if self._aliases:
-            item_name = self._aliases.get(item_name, item_name)
-        if item_name in self._flat_nest:
-            result = _SeriesFromNest(self._flat_nest[item_name])
-            # Assigning these properties directly in order to avoid any complication
-            # or interference with the inherited pd.Series constructor.
-            result.nest_name = self._nest_name
-            result.flat_nest = self._flat_nest
-            return result
-        raise AttributeError(f"No attribute {item_name}")
+        """Resolve field names within a nested structure when accessed as attributes.
+    
+        Parameters
+        ----------
+        item_name : str
+            The name of the field to resolve within the nested structure.
+        
+        Returns
+        -------
+        _SeriesFromNest
+            A series containing the requested field's data, maintaining the nested context.
+        
+        Raises
+        ------
+        AttributeError
+            If the requested field does not exist in the nested structure.
+        """
+        # Check if the item_name is in the aliases (for non-identifier-like names)
+        actual_name = self._aliases.get(item_name, item_name)
+    
+        if actual_name not in self._flat_nest.columns:
+            raise AttributeError(f"Field '{item_name}' not found in nested structure '{self._nest_name}'")
+    
+        # Create and return a _SeriesFromNest with the requested field's data
+        result = _SeriesFromNest(
+            self._flat_nest[actual_name],
+            nest_name=self._nest_name,
+            flat_nest=self._flat_nest
+        )
+        return result
 
 
 def _subexprs_by_nest(parents: list, node) -> dict[str, list]:
