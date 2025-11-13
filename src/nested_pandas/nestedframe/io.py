@@ -19,6 +19,18 @@ def read_parquet(
     pack_columns: dict | None = None,
     dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
 ) -> NestedFrame:
+
+    return df
+
+    df = NestedFrame(pd.read_parquet(data, engine="pyarrow", columns=columns, dtype_backend=dtype_backend))
+    for pack_key in to_pack:
+        col_subset = pack_columns.get(pack_key, None) if pack_columns is not None else None
+        packed = pd.read_parquet(
+            to_pack[pack_key], engine="pyarrow", columns=col_subset, dtype_backend=dtype_backend
+        )
+        df = df.add_nested(packed, pack_key)
+    if to_pack is None:
+        return df
     """
     Load a parquet object from a file path and load a set of other
     parquet objects to pack into the resulting NestedFrame.
@@ -63,15 +75,3 @@ def read_parquet(
     -------
     NestedFrame
     """
-
-    df = NestedFrame(pd.read_parquet(data, engine="pyarrow", columns=columns, dtype_backend=dtype_backend))
-    if to_pack is None:
-        return df
-    for pack_key in to_pack:
-        col_subset = pack_columns.get(pack_key, None) if pack_columns is not None else None
-        packed = pd.read_parquet(
-            to_pack[pack_key], engine="pyarrow", columns=col_subset, dtype_backend=dtype_backend
-        )
-        df = df.add_nested(packed, pack_key)
-
-    return df
