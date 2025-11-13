@@ -55,22 +55,8 @@ class NestSeriesAccessor(Mapping):
             raise ValueError("Cannot convert a struct with no fields to lists")
 
         list_chunks = defaultdict(list)
-        for chunk in self._series.array._chunked_array.iterchunks():
-            struct_array = cast(pa.StructArray, chunk)
-            for field in fields:
-                list_array = cast(pa.ListArray, struct_array.field(field))
-                list_chunks[field].append(list_array)
 
         list_series = {}
-        for field, chunks in list_chunks.items():
-            chunked_array = pa.chunked_array(chunks)
-            list_series[field] = pd.Series(
-                chunked_array,
-                dtype=pd.ArrowDtype(chunked_array.type),
-                index=self._series.index,
-                name=field,
-                copy=False,
-            )
 
         return pd.DataFrame(list_series)
 
