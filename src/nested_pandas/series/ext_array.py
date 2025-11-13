@@ -207,9 +207,6 @@ class NestedExtensionArray(ExtensionArray):
             # Our replace_with_mask implementation doesn't work with scalars
             value = pa.array([scalar] * pa.compute.sum(pa_mask).as_py())
 
-        if argsort is not None:
-            value = value.take(argsort)
-
         # We cannot use pa.compute.replace_with_mask(), it is not implemented for struct arrays:
         # https://github.com/apache/arrow/issues/29558
         # self._chunked_array = pa.compute.replace_with_mask(self._chunked_array, pa_mask, value)
