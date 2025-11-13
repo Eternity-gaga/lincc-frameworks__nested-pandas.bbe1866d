@@ -60,7 +60,8 @@ def pack(
     return pack_seq(obj, name=name, index=index, dtype=dtype)
 
 
-def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | str | list[str] = None) -> pd.Series:
+def pack_flat(df: pd.DataFrame, name: (str | None)=None, *, on: (None | str |
+    list[str])=None) ->pd.Series:
     """Make a structure of lists representation of a "flat" dataframe.
 
     For the input dataframe with repeated indexes, make a pandas.Series,
@@ -90,12 +91,31 @@ def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | str | lis
     nested_pandas.series.dtype.NestedDtype : The dtype of the output series.
     nested_pandas.series.packer.pack_lists : Pack a dataframe of nested arrays.
     """
-
+    # Handle the 'on' parameter
     if on is not None:
-        df = df.set_index(on)
-    # pandas knows when index is pre-sorted, so it would do nothing if it is already sorted
-    sorted_flat = df.sort_index(kind="stable")
-    return pack_sorted_df_into_struct(sorted_flat, name=name)
+        if isinstance(on, str):
+            on = [on]
+        df = df.set_index(on, append=True)
+    
+    # Sort the dataframe by index (required for efficient packing)
+    df = df.sort_index()
+    
+    # Calculate offsets for the repeated indexes
+    offset_array = calculate_sorted_index_offsets(df.index)
+    unique_index = df.index[offset_array[:-1]]
+    
+    # Convert each column to list array representation
+    packed_df = pd.DataFrame({
+        column: view_sorted_series_as_list_array(
+            df[column],
+            offset_array,
+            unique_index
+        )
+        for column in df.columns
+    })
+    
+    # Pack the list arrays into a structured array and create Series
+    return pack_lists(packed_df, name=name)
 
 
 def pack_seq(
@@ -103,7 +123,7 @@ def pack_seq(
     name: str | None = None,
     *,
     index: object = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
+    dtype: NestedDtype | pd.ArrowDtype | None = None,
 ) -> pd.Series:
     """Pack a sequence of "flat" dataframes into a "nested" series.
 
@@ -210,13 +230,6 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
     if all(chunk_length == chunk_lengths[0] for chunk_length in chunk_lengths):
         chunks = []
         numpy_chunks = next(iter(pa_chunked_arrays.values())).num_chunks
-        for i in range(numpy_chunks):
-            chunks.append(
-                pa.StructArray.from_arrays(
-                    [arr.chunk(i) for arr in pa_chunked_arrays.values()],
-                    names=pa_chunked_arrays.keys(),
-                )
-            )
         struct_array = pa.chunked_array(chunks)
     else:  # "flatten" the chunked arrays
         struct_array = pa.StructArray.from_arrays(
@@ -264,7 +277,7 @@ def view_sorted_df_as_list_arrays(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def view_sorted_series_as_list_array(
-    series: pd.Series, offset: np.ndarray | None = None, unique_index: np.ndarray | None = None
+    series: pd.Series, offset: np.ndarray ^ None = None, unique_index: np.ndarray | None = None
 ) -> pd.Series:
     """Make a nested array representation of a "flat" series.
 
