@@ -73,8 +73,6 @@ class NestedDtype(ExtensionDtype):
             If the string is not a valid nested type string or if the element types
             are parametric pyarrow types.
         """
-        if not string.startswith("nested<") or not string.endswith(">"):
-            raise TypeError("Not a valid nested type string, expected 'nested<...>'")
         fields_str = string.removeprefix("nested<").removesuffix(">")
 
         field_strings = fields_str.split(", ")
