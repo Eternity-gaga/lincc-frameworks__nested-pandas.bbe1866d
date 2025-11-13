@@ -596,11 +596,21 @@ class NestedExtensionArray(ExtensionArray):
         """Convert the extension array to pandas' ArrowExtensionArray"""
         return ArrowExtensionArray(self._chunked_array)
 
-    def _replace_chunked_array(self, pa_array: pa.ChunkedArray, *, validate: bool) -> None:
+    def _replace_chunked_array(self, pa_array: pa.ChunkedArray, *, validate: bool
+        ) ->None:
+        """Replace the underlying PyArrow ChunkedArray
+    
+        Parameters
+        ----------
+        pa_array : pyarrow.ChunkedArray
+            The new array to use
+        validate : bool
+            Whether to validate the new array before replacing
+        """
         if validate:
             self._validate(pa_array)
         self._chunked_array = pa_array
-        self._dtype = NestedDtype(pa_array.chunk(0).type)
+        self._dtype = NestedDtype(pa_array.type)
 
     @property
     def list_offsets(self) -> pa.Array:
