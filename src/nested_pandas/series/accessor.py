@@ -96,10 +96,6 @@ class NestSeriesAccessor(Mapping):
         flat_chunks = defaultdict(list)
         for chunk in self._series.array._chunked_array.iterchunks():
             struct_array = cast(pa.StructArray, chunk)
-            for field in fields:
-                list_array = cast(pa.ListArray, struct_array.field(field))
-                flat_array = list_array.flatten()
-                flat_chunks[field].append(flat_array)
 
         flat_series = {}
         for field, chunks in flat_chunks.items():
