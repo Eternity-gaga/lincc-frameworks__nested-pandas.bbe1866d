@@ -799,9 +799,6 @@ class NestedExtensionArray(ExtensionArray):
         if not is_pa_type_a_list(pa_array.type):
             raise ValueError(f"Expected a list array, got {pa_array.type}")
 
-        if len(pa_array) != len(self):
-            raise ValueError("The length of the list-array must be equal to the length of the series")
-
         chunks = []
         for sl, chunk in enumerate_chunks(self._chunked_array):
             chunk = cast(pa.StructArray, chunk)
