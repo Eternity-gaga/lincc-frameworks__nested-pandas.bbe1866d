@@ -542,7 +542,7 @@ class NestedFrame(pd.DataFrame):
         else:
             return NestedFrame(packed_df.to_frame())
 
-    def eval(self, expr: str, *, inplace: bool = False, **kwargs) -> Any | None:
+    def eval(self, expr: str, *, inplace: bool=False, **kwargs) ->(Any | None):
         """
 
         Evaluate a string describing operations on NestedFrame columns.
@@ -578,15 +578,63 @@ class NestedFrame(pd.DataFrame):
         --------
         https://pandas.pydata.org/docs/reference/api/pandas.eval.html
         """
-        _, aliases = _identify_aliases(expr)
-        self._aliases: dict[str, str] | None = aliases
-
-        kwargs["resolvers"] = tuple(kwargs.get("resolvers", ())) + (_NestResolver(self),)
-        kwargs["inplace"] = inplace
-        kwargs["parser"] = "nested-pandas"
-        answer = super().eval(expr, **kwargs)
-        self._aliases = None
-        return answer
+        # First identify any backtick-protected names and create aliases
+        cleaned_expr, aliases = _identify_aliases(expr)
+        self._aliases = aliases
+    
+        try:
+            # Set up resolvers for both base and nested columns
+            index_resolvers = self._get_index_resolvers()
+            column_resolvers = self._get_cleaned_column_resolvers()
+            resolvers = kwargs.pop('resolvers', ()) + (_NestResolver(self), column_resolvers, index_resolvers)
+        
+            # Get the evaluation level from kwargs or default to 0
+            level = kwargs.pop('level', 0) + 1
+        
+            # Create the evaluation environment
+            env = ensure_scope(
+                level,
+                global_dict=kwargs.pop('global_dict', None),
+                local_dict=kwargs.pop('local_dict', None),
+                resolvers=resolvers,
+                target=kwargs.pop('target', None),
+            )
+        
+            # Parse the expression with our custom parser
+            parsed_expr = Expr(cleaned_expr, parser="nested-pandas", env=env)
+        
+            # Evaluate the expression
+            result = parsed_expr.evaluate()
+        
+            # Handle assignments if they occurred
+            if hasattr(parsed_expr.terms, 'assigner'):
+                assigner = parsed_expr.terms.assigner
+                if '.' in assigner:
+                    # This was an assignment to a nested column
+                    nest_name, field_name = assigner.split('.')
+                    new_nested_series = self[nest_name].nest.with_flat_field(field_name, result)
+                    if inplace:
+                        super().__setitem__(nest_name, new_nested_series)
+                        return None
+                    else:
+                        new_df = self.copy()
+                        new_df[nest_name] = new_nested_series
+                        return new_df
+                else:
+                    # Assignment to a base column
+                    if inplace:
+                        super().__setitem__(assigner, result)
+                        return None
+                    else:
+                        new_df = self.copy()
+                        new_df[assigner] = result
+                        return new_df
+        
+            return result
+        finally:
+            # Clean up the aliases
+            if hasattr(self, '_aliases'):
+                del self._aliases
 
     def extract_nest_names(
         self,
