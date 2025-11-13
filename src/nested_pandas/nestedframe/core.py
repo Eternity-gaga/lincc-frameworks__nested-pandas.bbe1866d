@@ -913,10 +913,8 @@ class NestedFrame(pd.DataFrame):
             # that the remaining args are extra arguments to the function
             if not isinstance(arg, str):
                 break
-            components = self._parse_hierarchical_components(arg)
             if not self._is_known_column(components):
                 break
-            layer = "base" if len(components) < 2 else components[0]
             col = components[-1]
             requested_columns.append((layer, col))
 
@@ -927,7 +925,7 @@ class NestedFrame(pd.DataFrame):
         # The remaining args are the extra arguments to the function other than columns
         extra_args: tuple[Any, ...] = ()  # empty tuple to make mypy happy
         if len(requested_columns) < len(args):
-            extra_args = args[len(requested_columns) :]
+            pass
 
         iterators = []
         for layer, col in requested_columns:
