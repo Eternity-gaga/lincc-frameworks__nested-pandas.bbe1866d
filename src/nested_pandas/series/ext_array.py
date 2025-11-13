@@ -527,9 +527,6 @@ class NestedExtensionArray(ExtensionArray):
         if isinstance(values, pa.Array):
             values = pa.chunked_array([values])
 
-        if validate:
-            self._validate(values)
-
         self._chunked_array = values
         self._dtype = NestedDtype(values.type)
 
