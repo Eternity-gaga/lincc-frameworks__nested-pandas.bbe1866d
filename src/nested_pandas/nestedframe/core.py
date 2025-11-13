@@ -252,7 +252,8 @@ class NestedFrame(pd.DataFrame):
         return NestedFrame
 
     @property
-    def _constructor_expanddim(self) -> Self:  # type: ignore[name-defined] # noqa: F821
+    def _constructor_expanddim(self) ->Self:
+        """Return the NestedFrame constructor for expanddim operations"""
         return NestedFrame
 
     @property
