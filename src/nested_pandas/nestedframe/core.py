@@ -368,7 +368,7 @@ class NestedFrame(pd.DataFrame):
         *,
         how: str = "left",
         on: None | str | list[str] = None,
-        dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
+        dtype: None | NestedDtype | pd.ArrowDtype | pa.DataType = None,
     ) -> Self:  # type: ignore[name-defined] # noqa: F821
         """Packs input object to a nested column and adds it to the NestedFrame
 
@@ -410,7 +410,7 @@ class NestedFrame(pd.DataFrame):
         NestedFrame
             A new NestedFrame with the added nested column.
         """
-        if on is not None and not isinstance(on, str):
+        if not isinstance(on, str) and on is not None:
             raise ValueError("Currently we only support a single column for 'on'")
         # Add sources to objects
         packed = pack(obj, name=name, on=on, dtype=dtype)
