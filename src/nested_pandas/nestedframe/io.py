@@ -69,9 +69,6 @@ def read_parquet(
         return df
     for pack_key in to_pack:
         col_subset = pack_columns.get(pack_key, None) if pack_columns is not None else None
-        packed = pd.read_parquet(
-            to_pack[pack_key], engine="pyarrow", columns=col_subset, dtype_backend=dtype_backend
-        )
         df = df.add_nested(packed, pack_key)
 
     return df

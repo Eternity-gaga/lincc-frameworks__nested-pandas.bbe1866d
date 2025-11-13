@@ -135,7 +135,24 @@ class NestedExtensionArray(ExtensionArray):
     # We do not implement it. ArrowExtensionArray does not implement it for struct arrays
     @classmethod
     def _from_factorized(cls, values, original):
-        return super()._from_factorized(values, original)
+        """Reconstruct an NestedExtensionArray after factorization.
+
+        Parameters
+        ----------
+        values : ndarray
+            The factorized values to reconstruct from.
+        original : NestedExtensionArray
+            The original array before factorization, used for dtype information.
+
+        Returns
+        -------
+        NestedExtensionArray
+            The reconstructed array.
+        """
+        # Convert values back to their original form using the original array's type
+        pa_type = original._pyarrow_dtype
+        pa_array = cls._box_pa_array(values, pa_type=pa_type)
+        return cls(pa_array, validate=False)
 
     def __getitem__(self, item):
         item = check_array_indexer(self, item)
@@ -215,7 +232,8 @@ class NestedExtensionArray(ExtensionArray):
         # self._chunked_array = pa.compute.replace_with_mask(self._chunked_array, pa_mask, value)
         self._chunked_array = replace_with_mask(self._chunked_array, pa_mask, value)
 
-    def __len__(self) -> int:
+    def __len__(self) ->int:
+        """Return the length of the array"""
         return len(self._chunked_array)
 
     def __iter__(self) -> Iterator[pd.DataFrame]:
@@ -251,9 +269,6 @@ class NestedExtensionArray(ExtensionArray):
         """
         if na_value is no_default:
             na_value = None
-
-        # Hack with np.empty is the only way to force numpy to create 1-d array of objects
-        result = np.empty(shape=len(self), dtype=object)
 
         for i, value in enumerate(self._chunked_array):
             result[i] = self._convert_struct_scalar_to_df(value, copy=copy, na_value=na_value)
@@ -389,19 +404,34 @@ class NestedExtensionArray(ExtensionArray):
         """
         return type(self)(self._chunked_array, validate=False)
 
-    def _formatter(self, boxed: bool = False) -> Callable[[Any], str | None]:
-        # TODO: make formatted strings more pretty
-        # https://github.com/lincc-frameworks/nested-pandas/issues/50
+    def _formatter(self, boxed: bool=False) ->Callable[[Any], str | None]:
+        """Return a formatter function for the extension array.
+    
+        Parameters
+        ----------
+        boxed : bool, default False
+            Whether the formatter is used in a boxed context (like Series display)
+            or not (like repr).
+        
+        Returns
+        -------
+        callable
+            A function that takes a value and returns its string representation.
+        """
         if boxed:
-
-            def box_formatter(value):
-                if value is pd.NA:
-                    return str(pd.NA)
-                scalar = convert_df_to_pa_scalar(value, pa_type=self._pyarrow_dtype)
-                return str(scalar.as_py())
-
-            return box_formatter
-        return repr
+            def formatter(value) -> str | None:
+                if value is None or value is pd.NA:
+                    return "NA"
+                if not isinstance(value, pd.DataFrame):
+                    return str(value)
+                return f"NestedDataFrame(shape={value.shape}, columns={list(value.columns)})"
+        else:
+            def formatter(value) -> str | None:
+                if value is None or value is pd.NA:
+                    return "NA"
+                return "NestedDataFrame"
+    
+        return formatter
 
     @classmethod
     def _concat_same_type(cls, to_concat: Sequence[Self]) -> Self:  # type: ignore[name-defined] # noqa: F821
@@ -525,7 +555,7 @@ class NestedExtensionArray(ExtensionArray):
 
     def __init__(self, values: pa.Array | pa.ChunkedArray, *, validate: bool = True) -> None:
         if isinstance(values, pa.Array):
-            values = pa.chunked_array([values])
+            pass
 
         if validate:
             self._validate(values)
@@ -564,28 +594,46 @@ class NestedExtensionArray(ExtensionArray):
         return self._chunked_array
 
     @staticmethod
-    def _validate(array: pa.ChunkedArray) -> None:
+    def _validate(array: pa.ChunkedArray) ->None:
         """Raises ValueError if the input array is not a struct array with all fields being
         list arrays of the same lengths.
         """
+        if not pa.types.is_struct(array.type):
+            raise ValueError("Input array must be a struct array")
+    
+        if len(array.type) == 0:
+            raise ValueError("Struct array must have at least one field")
+    
+        # Check all chunks have same type (field names and types)
         for chunk in array.iterchunks():
-            if not pa.types.is_struct(chunk.type):
-                raise ValueError(f"Expected a StructArray, got {chunk.type}")
-            struct_array = cast(pa.StructArray, chunk)
-
-            first_list_array: pa.ListArray | None = None
-            for field in struct_array.type:
-                inner_array = struct_array.field(field.name)
-                if not is_pa_type_a_list(inner_array.type):
-                    raise ValueError(f"Expected a ListArray, got {inner_array.type}")
-                list_array = cast(pa.ListArray, inner_array)
-
-                if first_list_array is None:
-                    first_list_array = list_array
-                    continue
-                # compare offsets from the first list array with the current one
-                if not first_list_array.offsets.equals(list_array.offsets):
-                    raise ValueError("Offsets of all ListArrays must be the same")
+            if chunk.type != array.type:
+                raise ValueError("All chunks must have the same type")
+    
+        # Check all fields are list arrays
+        for field in array.type:
+            if not pa.types.is_list(field.type):
+                raise ValueError(f"Field '{field.name}' is not a list array")
+    
+        # Check all list arrays have same lengths by comparing offsets
+        if array.num_chunks == 0:
+            return
+    
+        first_chunk = array.chunk(0)
+        first_field = first_chunk.field(0)
+        if not isinstance(first_field, pa.ListArray):
+            return  # Shouldn't happen due to previous checks
+    
+        reference_offsets = first_field.offsets
+    
+        for chunk in array.iterchunks():
+            for i, field in enumerate(chunk.type):
+                list_array = chunk.field(i)
+                if not isinstance(list_array, pa.ListArray):
+                    continue  # Shouldn't happen due to previous checks
+                if not list_array.offsets.equals(reference_offsets):
+                    raise ValueError(
+                        f"Field '{field.name}' has different list lengths than first field"
+                    )
 
     @classmethod
     def from_arrow_ext_array(cls, array: ArrowExtensionArray) -> Self:  # type: ignore[name-defined] # noqa: F821
@@ -741,15 +789,6 @@ class NestedExtensionArray(ExtensionArray):
         if np.ndim(value) == 0:
             value = np.repeat(value, self.flat_length)
 
-        try:
-            pa_array = pa.array(value, from_pandas=True, type=pa_type)
-        except (ValueError, TypeError) as e:
-            raise TypeError(
-                f"New values must be convertible to the existing element pyarrow type, {pa_type}. "
-                "If you want to replace field with values of a new type, use series.nest.with_flat_field() "
-                "or NestedExtensionArray.set_flat_field(..., keep_dtype=False) instead."
-            ) from e
-
         if len(pa_array) != self.flat_length:
             raise ValueError("The input must be a struct_scalar or have the same length as the flat arrays")
 
@@ -786,15 +825,6 @@ class NestedExtensionArray(ExtensionArray):
             pa_type = self._chunked_array.chunk(0).field(field).type
         else:
             pa_type = None
-
-        try:
-            pa_array = pa.array(value, from_pandas=True, type=pa_type)
-        except (ValueError, TypeError) as e:
-            raise TypeError(
-                f"New values must be convertible to the existing list pyarrow type, {pa_type}. "
-                "If you want to replace field with values of a new type, use series.nest.with_list_field() "
-                "or NestedExtensionArray.set_list_field(..., keep_dtype=False) instead."
-            ) from e
 
         if not is_pa_type_a_list(pa_array.type):
             raise ValueError(f"Expected a list array, got {pa_array.type}")
