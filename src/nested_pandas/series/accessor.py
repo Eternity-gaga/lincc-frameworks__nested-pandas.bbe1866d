@@ -268,7 +268,7 @@ class NestSeriesAccessor(Mapping):
             copy=False,
         )
 
-    def get_list_series(self, field: str) -> pd.Series:
+    def get_list_series(self, field: str) ->pd.Series:
         """Get the list-array field as a Series
 
         Parameters
@@ -281,13 +281,14 @@ class NestSeriesAccessor(Mapping):
         pd.Series
             The list-array field.
         """
-
         list_chunks = []
         for nested_chunk in self._series.array._chunked_array.iterchunks():
             struct_array = cast(pa.StructArray, nested_chunk)
-            list_array = struct_array.field(field)
+            list_array = cast(pa.ListArray, struct_array.field(field))
             list_chunks.append(list_array)
+
         list_chunked_array = pa.chunked_array(list_chunks)
+
         return pd.Series(
             list_chunked_array,
             dtype=pd.ArrowDtype(list_chunked_array.type),
