@@ -381,7 +381,7 @@ class NestedExtensionArray(ExtensionArray):
             indices_array[indices_array < 0] += len(self._chunked_array)
         return type(self)(self._chunked_array.take(indices_array))
 
-    def copy(self) -> Self:  # type: ignore[name-defined] # noqa: F821
+    def copy(self) ->Self:
         """Return a copy of the extension array.
 
         This implementation returns a shallow copy of the extension array,
