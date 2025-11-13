@@ -109,10 +109,6 @@ class _NestResolver(dict):
 
     def __getitem__(self, item):
         top_nest = item if "." not in item else item.split(".")[0].strip()
-        if not super().__contains__(top_nest):
-            if top_nest not in self._outer.nested_columns:
-                raise KeyError(f"Unknown nest {top_nest}")
-            self._initialize_column_resolver(top_nest, self._outer)
         return super().__getitem__(top_nest)
 
     def __setitem__(self, item, _):
