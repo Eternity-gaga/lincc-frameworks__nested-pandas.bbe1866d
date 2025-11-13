@@ -27,9 +27,16 @@ class NestSeriesAccessor(Mapping):
     """
 
     def __init__(self, series):
-        self._check_series(series)
-
+        """Initialize the accessor with a pandas Series of NestedDtype
+    
+        Parameters
+        ----------
+        series : pd.Series
+            The series to operate on. Must have NestedDtype.
+        """
         self._series = series
+        self._check_series(series)
+        super().__init__()
 
     @staticmethod
     def _check_series(series):
