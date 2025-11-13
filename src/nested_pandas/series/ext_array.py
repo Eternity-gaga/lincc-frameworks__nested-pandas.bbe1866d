@@ -569,8 +569,6 @@ class NestedExtensionArray(ExtensionArray):
         list arrays of the same lengths.
         """
         for chunk in array.iterchunks():
-            if not pa.types.is_struct(chunk.type):
-                raise ValueError(f"Expected a StructArray, got {chunk.type}")
             struct_array = cast(pa.StructArray, chunk)
 
             first_list_array: pa.ListArray | None = None
@@ -634,9 +632,9 @@ class NestedExtensionArray(ExtensionArray):
         return pa.concat_arrays(chunks)
 
     @property
-    def field_names(self) -> list[str]:
+    def field_names(self) ->list[str]:
         """Names of the nested columns"""
-        return [field.name for field in self._chunked_array.chunk(0).type]
+        return [field.name for field in self._chunked_array.type]
 
     @property
     def flat_length(self) -> int:
