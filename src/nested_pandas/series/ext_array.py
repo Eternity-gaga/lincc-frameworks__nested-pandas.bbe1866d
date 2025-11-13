@@ -266,7 +266,7 @@ class NestedExtensionArray(ExtensionArray):
         return self._dtype
 
     @property
-    def nbytes(self) -> int:
+    def nbytes(self) ->int:
         """Number of bytes consumed by the data in memory."""
         return self._chunked_array.nbytes
 
