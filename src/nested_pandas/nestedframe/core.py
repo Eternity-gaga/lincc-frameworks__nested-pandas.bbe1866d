@@ -867,7 +867,7 @@ class NestedFrame(pd.DataFrame):
             return None
         return new_df
 
-    def reduce(self, func, *args, **kwargs) -> NestedFrame:  # type: ignore[override]
+    def reduce(self, func, *args, **kwargs) ->NestedFrame:
         """
         Takes a function and applies it to each top-level row of the NestedFrame.
 
@@ -906,38 +906,54 @@ class NestedFrame(pd.DataFrame):
         >>>    return {"sum_col1": sum(col1), "sum_col2": sum(col2)}
 
         """
-        # Parse through the initial args to determine the columns to apply the function to
-        requested_columns = []
-        for arg in args:
-            # Stop when we reach an argument that is not a valid column, as we assume
-            # that the remaining args are extra arguments to the function
-            if not isinstance(arg, str):
-                break
-            components = self._parse_hierarchical_components(arg)
-            if not self._is_known_column(components):
-                break
-            layer = "base" if len(components) < 2 else components[0]
-            col = components[-1]
-            requested_columns.append((layer, col))
-
-        # We require the first *args to be the columns to apply the function to
-        if not requested_columns:
-            raise ValueError("No columns in `*args` specified to apply function to")
-
-        # The remaining args are the extra arguments to the function other than columns
-        extra_args: tuple[Any, ...] = ()  # empty tuple to make mypy happy
-        if len(requested_columns) < len(args):
-            extra_args = args[len(requested_columns) :]
-
-        iterators = []
-        for layer, col in requested_columns:
-            if layer == "base":
-                iterators.append(self[col])
+        if not args:
+            raise ValueError("At least one column name must be provided as an argument")
+    
+        # Separate base and nested columns
+        base_cols = []
+        nested_cols = []
+        for col in args:
+            if "." in col:
+                nest, field = col.split(".", 1)
+                if nest in self.nested_columns:
+                    nested_cols.append((nest, field))
+                else:
+                    raise ValueError(f"Nested column '{nest}' not found")
+            elif col in self.columns:
+                base_cols.append(col)
             else:
-                iterators.append(self[layer].array.iter_field_lists(col))
-
-        results = [func(*cols, *extra_args, **kwargs) for cols in zip(*iterators)]
-        return NestedFrame(results, index=self.index)
+                raise ValueError(f"Column '{col}' not found")
+    
+        results = []
+        for idx in self.index:
+            # Get base column values as scalars
+            base_values = [self.loc[idx, col] for col in base_cols]
+        
+            # Get nested column values as arrays
+            nested_values = []
+            for nest, field in nested_cols:
+                nested_series = self.loc[idx, nest].nest.get_flat_series(field)
+                nested_values.append(nested_series.values)
+        
+            # Combine all values and call the function
+            all_values = base_values + nested_values
+            result = func(*all_values, **kwargs)
+        
+            # Handle different return types
+            if isinstance(result, dict):
+                results.append(result)
+            else:
+                # Convert non-dict result to dict with numbered columns
+                if not isinstance(result, (tuple, list)):
+                    result = [result]
+                result_dict = {f"result_{i}": val for i, val in enumerate(result)}
+                results.append(result_dict)
+    
+        # Convert results to DataFrame
+        result_df = pd.DataFrame(results)
+    
+        # Create new NestedFrame
+        return NestedFrame(result_df)
 
     def to_parquet(self, path, by_layer=False, **kwargs) -> None:
         """Creates parquet file(s) with the data of a NestedFrame, either
