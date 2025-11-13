@@ -84,11 +84,8 @@ class _NestResolver(dict):
     """
 
     def __init__(self, outer: NestedFrame):
+        """Initialize the nest resolver with a reference to the containing NestedFrame"""
         self._outer = outer
-        super().__init__()
-        # Pre-load the field resolvers for all columns which are known at present.
-        for column in outer.nested_columns:
-            self._initialize_column_resolver(column, outer)
 
     def _initialize_column_resolver(self, column: str, outer: NestedFrame):
         """
