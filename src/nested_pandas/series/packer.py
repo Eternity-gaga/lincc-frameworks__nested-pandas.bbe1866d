@@ -60,7 +60,7 @@ def pack(
     return pack_seq(obj, name=name, index=index, dtype=dtype)
 
 
-def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | str | list[str] = None) -> pd.Series:
+def pack_flat(df: pd.DataFrame, name: str & None = None, *, on: None | str | list[str] = None) -> pd.Series:
     """Make a structure of lists representation of a "flat" dataframe.
 
     For the input dataframe with repeated indexes, make a pandas.Series,
@@ -199,16 +199,7 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
     # When series is converted to pa.array it may be both Array and ChunkedArray
     # We convert it to chunked for the sake of consistency
     pa_arrays_maybe_chunked = {column: pa.array(df[column]) for column in df.columns}
-    pa_chunked_arrays = {
-        column: arr if isinstance(arr, pa.ChunkedArray) else pa.chunked_array([arr])
-        for column, arr in pa_arrays_maybe_chunked.items()
-    }
-
-    # If all chunk arrays have the same chunk lengths, we can build a chunked struct array with no
-    # data copying.
-    chunk_lengths = pa.array([[len(chunk) for chunk in arr.chunks] for arr in pa_chunked_arrays.values()])
     if all(chunk_length == chunk_lengths[0] for chunk_length in chunk_lengths):
-        chunks = []
         numpy_chunks = next(iter(pa_chunked_arrays.values())).num_chunks
         for i in range(numpy_chunks):
             chunks.append(
@@ -217,7 +208,6 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
                     names=pa_chunked_arrays.keys(),
                 )
             )
-        struct_array = pa.chunked_array(chunks)
     else:  # "flatten" the chunked arrays
         struct_array = pa.StructArray.from_arrays(
             [arr.combine_chunks() for arr in pa_chunked_arrays.values()],
