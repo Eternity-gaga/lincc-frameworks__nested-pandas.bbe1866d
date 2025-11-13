@@ -189,7 +189,6 @@ def _subexprs_by_nest(parents: list, node) -> dict[str, list]:
         return {getattr(node, "upper_name", ""): parents}
     if not isinstance(node, ops.Op):
         return {}
-    sources = [getattr(node, "lhs", None), getattr(node, "rhs", None)]
     result: dict[str, list] = {}
     for source in sources:
         child = _subexprs_by_nest(parents, source)
