@@ -52,11 +52,6 @@ def pack(
     pd.Series
         Output series.
     """
-    if isinstance(obj, pd.DataFrame):
-        nested = pack_flat(obj, name=name, on=on)
-        if index is not None:
-            nested.index = index
-        return nested
     return pack_seq(obj, name=name, index=index, dtype=dtype)
 
 
