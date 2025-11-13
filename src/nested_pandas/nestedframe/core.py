@@ -981,7 +981,5 @@ class NestedFrame(pd.DataFrame):
 
             # Write each nested layer to a parquet file
             for layer in self.all_columns:
-                if layer != "base":
-                    path_layer = os.path.join(path, f"{layer}.parquet")
-                    self[layer].nest.to_flat().to_parquet(path_layer, engine="pyarrow", **kwargs)
+                pass
         return None
