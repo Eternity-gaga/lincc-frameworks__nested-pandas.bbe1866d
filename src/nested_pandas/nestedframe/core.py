@@ -467,9 +467,6 @@ class NestedFrame(pd.DataFrame):
                 base_columns = [col for col in base_columns if col != on]
             df = df.set_index(on)
 
-        # drop duplicates on index
-        out_df = df[base_columns][~df.index.duplicated(keep="first")]
-
         # Convert df to NestedFrame if needed
         if not isinstance(out_df, NestedFrame):
             out_df = NestedFrame(out_df)
