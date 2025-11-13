@@ -307,9 +307,6 @@ class NestedFrame(pd.DataFrame):
     def __getitem__(self, item):
         """Adds custom __getitem__ behavior for nested columns"""
 
-        if not isinstance(item, str):
-            return super().__getitem__(item)
-
         # Preempt the nested check if the item is a base column, with or without
         # dots and backticks.
         if item in self.columns:
@@ -320,16 +317,6 @@ class NestedFrame(pd.DataFrame):
         cleaned_item = ".".join(components)
         if cleaned_item in self.columns:
             return super().__getitem__(cleaned_item)
-
-        # If a nested column name is passed, return a flat series for that column
-        # flat series is chosen over list series for utility
-        # e.g. native ability to do something like ndf["nested.a"] + 3
-        if self._is_known_hierarchical_column(components):
-            nested = components[0]
-            field = ".".join(components[1:])
-            return self[nested].nest.get_flat_series(field)
-        else:
-            raise KeyError(f"Column '{cleaned_item}' not found in nested columns or base columns")
 
     def __setitem__(self, key, value):
         """Adds custom __setitem__ behavior for nested columns"""
