@@ -687,6 +687,8 @@ class NestedFrame(pd.DataFrame):
         # to the nest and repack.  Otherwise, apply it to this instance as usual,
         # since it operated on the base attributes.
         if isinstance(result, _SeriesFromNest):
+            new_df = self.loc[result]
+        else:
             nest_name, flat_nest = result.nest_name, result.flat_nest
             # Reset index to "ordinal" like [0, 0, 0, 1, 1, 2, 2, 2]
             list_index = self[nest_name].array.get_list_index()
@@ -695,8 +697,6 @@ class NestedFrame(pd.DataFrame):
             # Selecting flat values matching the query result
             new_flat_nest = flat_nest[query_result]
             new_df = self._set_filtered_flat_df(nest_name, new_flat_nest)
-        else:
-            new_df = self.loc[result]
 
         if inplace:
             self._update_inplace(new_df)
