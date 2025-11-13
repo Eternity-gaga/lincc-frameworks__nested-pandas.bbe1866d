@@ -56,21 +56,24 @@ class _SeriesFromNest(pd.Series):
     """
     Series that were unpacked from a nest.
     """
-
-    _metadata = ["nest_name", "flat_nest"]
-
-    @property
-    def _constructor(self) -> Self:  # type: ignore[name-defined] # noqa: F821
-        return _SeriesFromNest
+    _metadata = ['nest_name', 'flat_nest']
 
     @property
-    def _constructor_expanddim(self) -> Self:  # type: ignore[name-defined] # noqa: F821
-        return NestedFrame
+    def _constructor(self) ->Self:
+        """Return the constructor for the class"""
+        def _constructor(*args, **kwargs):
+            s = _SeriesFromNest(*args, **kwargs)
+            # Copy over the metadata from the original series
+            s.nest_name = self.nest_name
+            s.flat_nest = self.flat_nest
+            return s
+        return _constructor
 
-    # https://pandas.pydata.org/docs/development/extending.html#arithmetic-with-3rd-party-types
-    # The __pandas_priority__ of Series is 3000, so give _SeriesFromNest a
-    # higher priority, so that binary operations involving this class and
-    # Series produce instances of this class, preserving the type and origin.
+    @property
+    def _constructor_expanddim(self) ->Self:
+        """Return the constructor for higher-dimensional objects"""
+        return self._constructor
+
     __pandas_priority__ = 3500
 
 
