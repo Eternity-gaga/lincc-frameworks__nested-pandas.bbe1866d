@@ -639,9 +639,12 @@ class NestedExtensionArray(ExtensionArray):
         return [field.name for field in self._chunked_array.chunk(0).type]
 
     @property
-    def flat_length(self) -> int:
+    def flat_length(self) ->int:
         """Length of the flat arrays"""
-        return sum(chunk.field(0).value_lengths().sum().as_py() for chunk in self._chunked_array.iterchunks())
+        if len(self) == 0:
+            return 0
+        # Get the last offset from the list offsets array
+        return self.list_offsets[-1].as_py()
 
     @property
     def num_chunks(self) -> int:
