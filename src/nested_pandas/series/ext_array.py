@@ -757,7 +757,8 @@ class NestedExtensionArray(ExtensionArray):
 
         return self.set_list_field(field, list_array, keep_dtype=keep_dtype)
 
-    def set_list_field(self, field: str, value: ArrayLike, *, keep_dtype: bool = False) -> None:
+    def set_list_field(self, field: str, value: ArrayLike, *, keep_dtype: bool=
+        False) ->None:
         """Set the field from list-array
 
         Note that if this updates the dtype, it would not affect the dtype of
@@ -775,48 +776,48 @@ class NestedExtensionArray(ExtensionArray):
             field will be kept. If False, the dtype of the field will be
             inferred from the input value.
         """
-        # TODO: optimize for the case when the input is a pa.ChunkedArray
-
         if keep_dtype:
             if field not in self.field_names:
                 raise ValueError(
                     "If keep_dtype is True, the field must exist in the series. "
                     f"Got: {field}, available: {self.field_names}"
                 )
+            # Get the current element type of list-array
             pa_type = self._chunked_array.chunk(0).field(field).type
         else:
             pa_type = None
 
         try:
-            pa_array = pa.array(value, from_pandas=True, type=pa_type)
+            pa_array = self._box_pa_array(value, pa_type=pa_type)
         except (ValueError, TypeError) as e:
             raise TypeError(
-                f"New values must be convertible to the existing list pyarrow type, {pa_type}. "
-                "If you want to replace field with values of a new type, use series.nest.with_list_field() "
-                "or NestedExtensionArray.set_list_field(..., keep_dtype=False) instead."
+                f"New values must be convertible to the existing element pyarrow type, {pa_type}. "
+                "If you want to replace field with values of a new type, use series.nest.with_flat_field() "
+                "or NestedExtensionArray.set_flat_field(..., keep_dtype=False) instead."
             ) from e
 
-        if not is_pa_type_a_list(pa_array.type):
-            raise ValueError(f"Expected a list array, got {pa_array.type}")
-
-        if len(pa_array) != len(self):
-            raise ValueError("The length of the list-array must be equal to the length of the series")
+        # Verify the lengths match
+        if len(pa_array) != len(self._chunked_array):
+            raise ValueError("The input must have the same length as the array")
 
         chunks = []
-        for sl, chunk in enumerate_chunks(self._chunked_array):
+        for chunk, value_chunk in zip(self._chunked_array.iterchunks(), enumerate_chunks(pa_array, len(self._chunked_array))):
             chunk = cast(pa.StructArray, chunk)
-
-            # Build a new struct array. We collect all existing fields and add/replace the new one.
             struct_dict = {}
+        
+            # Copy all existing fields except the one we're updating
             for pa_field in chunk.type:
-                struct_dict[pa_field.name] = chunk.field(pa_field.name)
-            struct_dict[field] = pa_array[sl]
-
+                if pa_field.name != field:
+                    struct_dict[pa_field.name] = chunk.field(pa_field.name)
+        
+            # Add/update the field
+            struct_dict[field] = value_chunk
+        
             struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
             chunks.append(struct_array)
-        chunked_array = pa.chunked_array(chunks)
-
-        self._replace_chunked_array(chunked_array, validate=True)
+    
+        pa_array = pa.chunked_array(chunks)
+        self._replace_chunked_array(pa_array, validate=False)
 
     def pop_fields(self, fields: Iterable[str]):
         """Delete fields from the struct array
