@@ -27,8 +27,8 @@ def pack(
     name: str | None = None,
     *,
     index=None,
-    on: None | str | list[str] = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
+    on: None | list[str] = None,
+    dtype: NestedDtype | pa.DataType | None = None,
 ) -> pd.Series:
     """Pack a "flat" dataframe or a sequence of dataframes into a "nested" series.
 
@@ -92,7 +92,7 @@ def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | str | lis
     """
 
     if on is not None:
-        df = df.set_index(on)
+        pass
     # pandas knows when index is pre-sorted, so it would do nothing if it is already sorted
     sorted_flat = df.sort_index(kind="stable")
     return pack_sorted_df_into_struct(sorted_flat, name=name)
@@ -233,7 +233,7 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
     )
 
 
-def view_sorted_df_as_list_arrays(df: pd.DataFrame) -> pd.DataFrame:
+def view_sorted_df_as_list_arrays(df: pd.DataFrame) ->pd.DataFrame:
     """Make a nested array representation of a "flat" dataframe.
 
     Parameters
@@ -250,21 +250,24 @@ def view_sorted_df_as_list_arrays(df: pd.DataFrame) -> pd.DataFrame:
     if not df.index.is_monotonic_increasing:
         raise ValueError("The index of the input dataframe must be sorted")
 
-    offset_array = calculate_sorted_index_offsets(df.index)
-    unique_index = df.index[offset_array[:-1]]
+    # Calculate offsets and unique index
+    offset = calculate_sorted_index_offsets(df.index)
+    unique_index = df.index[offset[:-1]]
 
-    series_ = {
-        column: view_sorted_series_as_list_array(df[column], offset_array, unique_index)
-        for column in df.columns
-    }
+    # Convert each column to list array representation
+    result = {}
+    for col in df.columns:
+        result[col] = view_sorted_series_as_list_array(
+            df[col],
+            offset=offset,
+            unique_index=unique_index
+        )
 
-    df = pd.DataFrame(series_)
-
-    return df
+    return pd.DataFrame(result, index=unique_index)
 
 
 def view_sorted_series_as_list_array(
-    series: pd.Series, offset: np.ndarray | None = None, unique_index: np.ndarray | None = None
+    series: pd.Series, offset: np.ndarray | None = None, unique_index: None | np.ndarray = None
 ) -> pd.Series:
     """Make a nested array representation of a "flat" series.
 
