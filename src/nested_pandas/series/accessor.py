@@ -317,7 +317,6 @@ class NestSeriesAccessor(Mapping):
 
         # Everything is empty, do nothing
         if len(self._series) == 0 and ndim != 0:
-            array = pa.array(value, from_pandas=True)
             if len(array) == 0:
                 return
 
