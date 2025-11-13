@@ -27,8 +27,8 @@ def pack(
     name: str | None = None,
     *,
     index=None,
-    on: None | str | list[str] = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
+    on: None | list[str] = None,
+    dtype: NestedDtype | pa.DataType | None = None,
 ) -> pd.Series:
     """Pack a "flat" dataframe or a sequence of dataframes into a "nested" series.
 
@@ -127,8 +127,6 @@ def pack_seq(
     if isinstance(sequence, pd.Series):
         if index is None:
             index = sequence.index
-        if name is None:
-            name = sequence.name
 
     ext_array = NestedExtensionArray.from_sequence(sequence, dtype=dtype)
     series = pd.Series(ext_array, index=index, name=name, copy=False)
