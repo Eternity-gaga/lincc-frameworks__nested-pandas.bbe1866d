@@ -120,9 +120,9 @@ class NestSeriesAccessor(Mapping):
         return self._series.array.flat_length
 
     @property
-    def fields(self) -> list[str]:
+    def fields(self) ->list[str]:
         """Names of the nested columns"""
-        return self._series.array.field_names
+        return list(self._series.array.field_names)
 
     def with_field(self, field: str, value: ArrayLike) -> pd.Series:
         """Set the field from flat-array of values and return a new series
