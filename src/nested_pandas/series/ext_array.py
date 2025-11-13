@@ -227,7 +227,8 @@ class NestedExtensionArray(ExtensionArray):
     def __eq__(self, other):
         return super().__eq__(other)
 
-    def to_numpy(self, dtype: None = None, copy: bool = False, na_value: Any = no_default) -> np.ndarray:
+    def to_numpy(self, dtype: None=None, copy: bool=False, na_value: Any=no_default
+        ) ->np.ndarray:
         """Convert the extension array to a numpy array.
 
         Parameters
@@ -251,13 +252,13 @@ class NestedExtensionArray(ExtensionArray):
         """
         if na_value is no_default:
             na_value = None
-
-        # Hack with np.empty is the only way to force numpy to create 1-d array of objects
-        result = np.empty(shape=len(self), dtype=object)
-
+        
+        result = np.empty(len(self), dtype=object)
         for i, value in enumerate(self._chunked_array):
-            result[i] = self._convert_struct_scalar_to_df(value, copy=copy, na_value=na_value)
-
+            if pa.compute.is_null(value).as_py():
+                result[i] = na_value
+            else:
+                result[i] = self._convert_struct_scalar_to_df(value, copy=copy, na_value=na_value)
         return result
 
     @property
@@ -523,15 +524,26 @@ class NestedExtensionArray(ExtensionArray):
     _chunked_array: pa.ChunkedArray
     _dtype: NestedDtype
 
-    def __init__(self, values: pa.Array | pa.ChunkedArray, *, validate: bool = True) -> None:
+    def __init__(self, values: (pa.Array | pa.ChunkedArray), *, validate: bool=True
+        ) ->None:
+        """Initialize the extension array with the given PyArrow array or chunked array.
+
+        Parameters
+        ----------
+        values : pyarrow.Array or pyarrow.ChunkedArray
+            The array to be wrapped, must be a struct array with all fields being list
+            arrays of the same lengths.
+        validate : bool, default True
+            Whether to validate the input array.
+        """
         if isinstance(values, pa.Array):
             values = pa.chunked_array([values])
-
+    
         if validate:
             self._validate(values)
-
+    
         self._chunked_array = values
-        self._dtype = NestedDtype(values.type)
+        self._dtype = NestedDtype(values.chunk(0).type)
 
     @classmethod
     def from_sequence(cls, scalars, *, dtype: NestedDtype | pd.ArrowDtype | pa.DataType = None) -> Self:  # type: ignore[name-defined] # noqa: F821
@@ -564,28 +576,46 @@ class NestedExtensionArray(ExtensionArray):
         return self._chunked_array
 
     @staticmethod
-    def _validate(array: pa.ChunkedArray) -> None:
+    def _validate(array: pa.ChunkedArray) ->None:
         """Raises ValueError if the input array is not a struct array with all fields being
         list arrays of the same lengths.
         """
+        if not pa.types.is_struct(array.type):
+            raise ValueError("Input array must be a struct array")
+    
+        if len(array.type) == 0:
+            raise ValueError("Struct array must have at least one field")
+    
+        # Check all chunks have same type (field names and types)
         for chunk in array.iterchunks():
-            if not pa.types.is_struct(chunk.type):
-                raise ValueError(f"Expected a StructArray, got {chunk.type}")
-            struct_array = cast(pa.StructArray, chunk)
-
-            first_list_array: pa.ListArray | None = None
-            for field in struct_array.type:
-                inner_array = struct_array.field(field.name)
-                if not is_pa_type_a_list(inner_array.type):
-                    raise ValueError(f"Expected a ListArray, got {inner_array.type}")
-                list_array = cast(pa.ListArray, inner_array)
-
-                if first_list_array is None:
-                    first_list_array = list_array
-                    continue
-                # compare offsets from the first list array with the current one
-                if not first_list_array.offsets.equals(list_array.offsets):
-                    raise ValueError("Offsets of all ListArrays must be the same")
+            if chunk.type != array.type:
+                raise ValueError("All chunks must have the same type")
+    
+        # Check all fields are list arrays
+        for field in array.type:
+            if not pa.types.is_list(field.type):
+                raise ValueError(f"Field '{field.name}' is not a list array")
+    
+        # Check all list arrays have same lengths by comparing offsets
+        if array.num_chunks == 0:
+            return
+    
+        first_chunk = array.chunk(0)
+        first_field = first_chunk.field(0)
+        if not isinstance(first_field, pa.ListArray):
+            return  # Shouldn't happen due to previous checks
+    
+        reference_offsets = first_field.offsets
+    
+        for chunk in array.iterchunks():
+            for i, field in enumerate(chunk.type):
+                list_array = chunk.field(i)
+                if not isinstance(list_array, pa.ListArray):
+                    continue  # Shouldn't happen due to previous checks
+                if not list_array.offsets.equals(reference_offsets):
+                    raise ValueError(
+                        f"Field '{field.name}' has different list lengths than first field"
+                    )
 
     @classmethod
     def from_arrow_ext_array(cls, array: ArrowExtensionArray) -> Self:  # type: ignore[name-defined] # noqa: F821
@@ -811,8 +841,6 @@ class NestedExtensionArray(ExtensionArray):
             for pa_field in chunk.type:
                 struct_dict[pa_field.name] = chunk.field(pa_field.name)
             struct_dict[field] = pa_array[sl]
-
-            struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
             chunks.append(struct_array)
         chunked_array = pa.chunked_array(chunks)
 
