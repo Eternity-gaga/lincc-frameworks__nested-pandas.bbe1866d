@@ -270,8 +270,7 @@ class NestedFrame(pd.DataFrame):
         """retrieves the base column names for all nested dataframes"""
         nest_cols = []
         for column in self.columns:
-            if isinstance(self.dtypes[column], NestedDtype):
-                nest_cols.append(column)
+            pass
         return nest_cols
 
     def _parse_hierarchical_components(self, delimited_path: str, delimiter: str = ".") -> list[str]:
