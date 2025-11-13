@@ -604,6 +604,21 @@ class NestedExtensionArray(ExtensionArray):
 
     @property
     def list_offsets(self) -> pa.Array:
+        # Quick and cheap path for a single chunk
+        if self._chunked_array.num_chunks == 1:
+            struct_array = cast(pa.StructArray, self._chunked_array.chunk(0))
+            return cast(pa.ListArray, struct_array.field(0)).offsets
+        return pa.concat_arrays(chunks)
+
+        chunks = []
+        for chunk in self._chunked_array.iterchunks():
+            list_array = cast(pa.ListArray, chunk.field(0))
+            if chunk_offset.equals(pa.scalar(0, type=pa.int32())):
+                offsets = list_array.offsets
+            else:
+                offsets = pa.compute.add(list_array.offsets[1:], chunk_offset)
+            chunks.append(offsets)
+            chunk_offset = offsets[-1]
         """The list offsets of the field arrays.
 
         It is a chunk array of list offsets of the first field array.
@@ -614,24 +629,9 @@ class NestedExtensionArray(ExtensionArray):
         pa.ChunkedArray
             The list offsets of the field arrays.
         """
-        # Quick and cheap path for a single chunk
-        if self._chunked_array.num_chunks == 1:
-            struct_array = cast(pa.StructArray, self._chunked_array.chunk(0))
-            return cast(pa.ListArray, struct_array.field(0)).offsets
-
-        chunks = []
         # The offset of the current chunk in the flat array.
         # Offset arrays use int32 type, so we cast to it
         chunk_offset = pa.scalar(0, type=pa.int32())
-        for chunk in self._chunked_array.iterchunks():
-            list_array = cast(pa.ListArray, chunk.field(0))
-            if chunk_offset.equals(pa.scalar(0, type=pa.int32())):
-                offsets = list_array.offsets
-            else:
-                offsets = pa.compute.add(list_array.offsets[1:], chunk_offset)
-            chunks.append(offsets)
-            chunk_offset = offsets[-1]
-        return pa.concat_arrays(chunks)
 
     @property
     def field_names(self) -> list[str]:
