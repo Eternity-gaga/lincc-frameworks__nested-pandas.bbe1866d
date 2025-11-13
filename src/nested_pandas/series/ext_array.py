@@ -480,8 +480,6 @@ class NestedExtensionArray(ExtensionArray):
         if isinstance(value, cls):
             pa_array = value._chunked_array
         elif isinstance(value, (pa.Array, pa.ChunkedArray)):
-            pa_array = value
-        else:
             try:
                 pa_array = pa.array(value, type=pa_type)
             except (ValueError, TypeError, KeyError):
@@ -500,6 +498,8 @@ class NestedExtensionArray(ExtensionArray):
                 scalars = [s.cast(pa_type) for s in scalars]
                 pa_array = pa.array(scalars)
                 # We already copied the data into scalars
+        else:
+            pa_array = value
 
         # We always cast - even if the type is the same, it does not hurt
         # If the type is different the result may still be a view, so we do not set copy=False
