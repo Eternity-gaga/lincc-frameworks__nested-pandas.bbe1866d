@@ -314,7 +314,6 @@ class NestedFrame(pd.DataFrame):
         # dots and backticks.
         if item in self.columns:
             return super().__getitem__(item)
-        components = self._parse_hierarchical_components(item)
         # One more check on the entirety of the item name, in case backticks were used
         # (even if they weren't necessary).
         cleaned_item = ".".join(components)
