@@ -22,14 +22,9 @@ __all__ = ["pack", "pack_flat", "pack_lists", "pack_seq"]
 N_ROWS_INFER_DTYPE = 1000
 
 
-def pack(
-    obj,
-    name: str | None = None,
-    *,
-    index=None,
-    on: None | str | list[str] = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
-) -> pd.Series:
+def pack(obj, name: (str | None)=None, *, index=None, on: (None | str |
+    list[str])=None, dtype: (NestedDtype | pd.ArrowDtype | pa.DataType |
+    None)=None) ->pd.Series:
     """Pack a "flat" dataframe or a sequence of dataframes into a "nested" series.
 
     Parameters
@@ -53,11 +48,12 @@ def pack(
         Output series.
     """
     if isinstance(obj, pd.DataFrame):
-        nested = pack_flat(obj, name=name, on=on)
+        series = pack_flat(obj, name=name, on=on)
         if index is not None:
-            nested.index = index
-        return nested
-    return pack_seq(obj, name=name, index=index, dtype=dtype)
+            series.index = index
+        return series
+    else:
+        return pack_seq(obj, name=name, index=index, dtype=dtype)
 
 
 def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | str | list[str] = None) -> pd.Series:
