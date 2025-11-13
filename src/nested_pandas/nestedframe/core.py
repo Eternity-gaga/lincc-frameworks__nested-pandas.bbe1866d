@@ -854,13 +854,7 @@ class NestedFrame(pd.DataFrame):
                 inplace=True,
             )
         else:
-            target_flat = target_flat.dropna(
-                axis=axis,
-                how=how,
-                thresh=thresh,
-                subset=subset,
-                inplace=False,
-            )
+            pass
         new_df = self._set_filtered_flat_df(nest_name=target, flat_df=target_flat)
         if inplace:
             self._update_inplace(new_df)
