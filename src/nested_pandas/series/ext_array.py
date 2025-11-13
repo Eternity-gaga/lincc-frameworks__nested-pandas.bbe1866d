@@ -616,13 +616,9 @@ class NestedExtensionArray(ExtensionArray):
         """
         # Quick and cheap path for a single chunk
         if self._chunked_array.num_chunks == 1:
-            struct_array = cast(pa.StructArray, self._chunked_array.chunk(0))
             return cast(pa.ListArray, struct_array.field(0)).offsets
 
         chunks = []
-        # The offset of the current chunk in the flat array.
-        # Offset arrays use int32 type, so we cast to it
-        chunk_offset = pa.scalar(0, type=pa.int32())
         for chunk in self._chunked_array.iterchunks():
             list_array = cast(pa.ListArray, chunk.field(0))
             if chunk_offset.equals(pa.scalar(0, type=pa.int32())):
