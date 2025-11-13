@@ -462,17 +462,34 @@ class NestedExtensionArray(ExtensionArray):
     # End of Additional magic methods #
 
     @classmethod
-    def _box_pa_scalar(cls, value, *, pa_type: pa.DataType | None) -> pa.Scalar:
+    def _box_pa_scalar(cls, value, *, pa_type: (pa.DataType | None)) ->pa.Scalar:
         """Convert a value to a PyArrow scalar with the specified type."""
         if isinstance(value, pa.Scalar):
+            if pa_type is not None:
+                return value.cast(pa_type)
+            return value
+    
+        if value is None or value is pd.NA:
             if pa_type is None:
-                return value
-            return value.cast(pa_type)
-        if value is pd.NA or value is None:
-            return pa.scalar(None, type=pa_type, from_pandas=True)
+                return pa.scalar(None)
+            return pa.scalar(None, type=pa_type)
+    
         if isinstance(value, pd.DataFrame):
             return convert_df_to_pa_scalar(value, pa_type=pa_type)
-        return pa.scalar(value, type=pa_type, from_pandas=True)
+    
+        if isinstance(value, dict):
+            if pa_type is None:
+                return pa.scalar(value)
+            return pa.scalar(value, type=pa_type)
+    
+        try:
+            if pa_type is None:
+                return pa.scalar(value)
+            return pa.scalar(value, type=pa_type)
+        except (ValueError, TypeError) as e:
+            raise ValueError(
+                f"Cannot convert {value} to a PyArrow scalar with type {pa_type}"
+            ) from e
 
     @classmethod
     def _box_pa_array(cls, value, *, pa_type: pa.DataType | None) -> pa.Array | pa.ChunkedArray:
