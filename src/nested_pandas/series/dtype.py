@@ -135,7 +135,14 @@ class NestedDtype(ExtensionDtype):
 
     pyarrow_dtype: pa.StructType
 
-    def __init__(self, pyarrow_dtype: pa.DataType) -> None:
+    def __init__(self, pyarrow_dtype: pa.DataType) ->None:
+        """Initialize NestedDtype with a pyarrow struct type where all fields are list types.
+
+        Parameters
+        ----------
+        pyarrow_dtype : pa.DataType
+            The pyarrow struct type to use for this nested dtype. All fields must be list types.
+        """
         self.pyarrow_dtype = self._validate_dtype(pyarrow_dtype)
 
     @classmethod
