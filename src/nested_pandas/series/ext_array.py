@@ -261,8 +261,9 @@ class NestedExtensionArray(ExtensionArray):
         return result
 
     @property
-    def dtype(self) -> NestedDtype:
+    def dtype(self) ->NestedDtype:
         """ExtensionArray dtype"""
+        """TODO: Implement this function"""
         return self._dtype
 
     @property
