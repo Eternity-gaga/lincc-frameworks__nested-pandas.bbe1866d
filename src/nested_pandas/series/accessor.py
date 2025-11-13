@@ -222,7 +222,6 @@ class NestSeriesAccessor(Mapping):
         pd.Series
             The filtered series.
         """
-        flat = self.to_flat().query(query)
 
         if len(flat) == 0:
             return pd.Series(
