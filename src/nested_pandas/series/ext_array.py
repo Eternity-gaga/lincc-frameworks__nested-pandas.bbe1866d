@@ -215,7 +215,8 @@ class NestedExtensionArray(ExtensionArray):
         # self._chunked_array = pa.compute.replace_with_mask(self._chunked_array, pa_mask, value)
         self._chunked_array = replace_with_mask(self._chunked_array, pa_mask, value)
 
-    def __len__(self) -> int:
+    def __len__(self) ->int:
+        """Return the length of the array"""
         return len(self._chunked_array)
 
     def __iter__(self) -> Iterator[pd.DataFrame]:
