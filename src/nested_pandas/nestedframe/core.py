@@ -163,7 +163,6 @@ class _NestedFieldResolver:
             # Assigning these properties directly in order to avoid any complication
             # or interference with the inherited pd.Series constructor.
             result.nest_name = self._nest_name
-            result.flat_nest = self._flat_nest
             return result
         raise AttributeError(f"No attribute {item_name}")
 
