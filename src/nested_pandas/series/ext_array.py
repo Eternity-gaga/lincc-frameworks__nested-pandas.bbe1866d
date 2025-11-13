@@ -837,14 +837,6 @@ class NestedExtensionArray(ExtensionArray):
             raise ValueError("Cannot delete all fields")
 
         chunks = []
-        for chunk in self._chunked_array.iterchunks():
-            chunk = cast(pa.StructArray, chunk)
-            struct_dict = {}
-            for pa_field in chunk.type:
-                if pa_field.name not in fields:
-                    struct_dict[pa_field.name] = chunk.field(pa_field.name)
-            struct_array = pa.StructArray.from_arrays(struct_dict.values(), struct_dict.keys())
-            chunks.append(struct_array)
         pa_array = pa.chunked_array(chunks)
 
         self._replace_chunked_array(pa_array, validate=False)
