@@ -344,7 +344,8 @@ class NestSeriesAccessor(Mapping):
     def __iter__(self) -> Generator[str, None, None]:
         return iter(self._series.array.field_names)
 
-    def __len__(self) -> int:
+    def __len__(self) ->int:
+        """Return the number of fields in the nested series"""
         return len(self._series.array.field_names)
 
     def __eq__(self, other) -> bool:
