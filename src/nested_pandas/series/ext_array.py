@@ -656,7 +656,7 @@ class NestedExtensionArray(ExtensionArray):
         list_index = np.arange(len(self))
         return np.repeat(list_index, np.diff(self.list_offsets))
 
-    def iter_field_lists(self, field: str) -> Generator[np.ndarray, None, None]:
+    def iter_field_lists(self, field: str) ->Generator[np.ndarray, None, None]:
         """Iterate over single field nested lists, as numpy arrays
 
         Parameters
@@ -670,10 +670,14 @@ class NestedExtensionArray(ExtensionArray):
             The numpy array view over a list scalar.
         """
         for chunk in self._chunked_array.iterchunks():
-            struct_array: pa.StructArray = cast(pa.StructArray, chunk)
-            list_array: pa.ListArray = cast(pa.ListArray, struct_array.field(field))
-            for list_scalar in list_array:
-                yield np.asarray(list_scalar.values)
+            struct_array = cast(pa.StructArray, chunk)
+            field_array = struct_array.field(field)
+            for i in range(len(field_array)):
+                list_scalar = field_array[i]
+                if pa.compute.is_null(list_scalar).as_py():
+                    yield None
+                else:
+                    yield np.asarray(list_scalar.values)
 
     def view_fields(self, fields: str | list[str]) -> Self:  # type: ignore[name-defined] # noqa: F821
         """Get a view of the extension array with only the specified fields
