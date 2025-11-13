@@ -967,10 +967,6 @@ class NestedFrame(pd.DataFrame):
         None
         """
         if not by_layer:
-            # We just defer to the pandas to_parquet method if we're not writing by layer
-            # or there is only one layer in the NestedFrame.
-            super().to_parquet(path, engine="pyarrow", **kwargs)
-        else:
             # If we're writing by layer, path must be an existing directory
             if not os.path.isdir(path):
                 raise ValueError("The provided path must be an existing directory if by_layer=True")
@@ -984,4 +980,8 @@ class NestedFrame(pd.DataFrame):
                 if layer != "base":
                     path_layer = os.path.join(path, f"{layer}.parquet")
                     self[layer].nest.to_flat().to_parquet(path_layer, engine="pyarrow", **kwargs)
+        else:
+            # We just defer to the pandas to_parquet method if we're not writing by layer
+            # or there is only one layer in the NestedFrame.
+            super().to_parquet(path, engine="pyarrow", **kwargs)
         return None
