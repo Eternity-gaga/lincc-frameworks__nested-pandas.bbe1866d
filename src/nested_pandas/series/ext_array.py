@@ -351,9 +351,6 @@ class NestedExtensionArray(ExtensionArray):
             When `indices` contains negative values other than ``-1``
             and `allow_fill` is True.
         """
-        # Massively adopted from ArrowExtensionArray
-
-        indices_array = np.asanyarray(indices)
 
         if len(self._chunked_array) == 0 and (indices_array >= 0).any():
             raise IndexError("cannot do a non-empty take from empty array")
@@ -361,7 +358,6 @@ class NestedExtensionArray(ExtensionArray):
             raise IndexError("out of bounds value in 'indices'.")
 
         if allow_fill:
-            fill_value = self._box_pa_scalar(fill_value, pa_type=self._pyarrow_dtype)
 
             fill_mask = indices_array < 0
             if not fill_mask.any():
