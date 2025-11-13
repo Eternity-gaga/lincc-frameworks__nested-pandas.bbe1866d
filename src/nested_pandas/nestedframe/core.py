@@ -361,15 +361,9 @@ class NestedFrame(pd.DataFrame):
 
         return super().__setitem__(key, value)
 
-    def add_nested(
-        self,
-        obj,
-        name: str,
-        *,
-        how: str = "left",
-        on: None | str | list[str] = None,
-        dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
-    ) -> Self:  # type: ignore[name-defined] # noqa: F821
+    def add_nested(self, obj, name: str, *, how: str='left', on: (None | str |
+        list[str])=None, dtype: (NestedDtype | pd.ArrowDtype | pa.DataType |
+        None)=None) ->Self:
         """Packs input object to a nested column and adds it to the NestedFrame
 
         This method returns a new NestedFrame with the added nested column.
@@ -410,13 +404,23 @@ class NestedFrame(pd.DataFrame):
         NestedFrame
             A new NestedFrame with the added nested column.
         """
-        if on is not None and not isinstance(on, str):
-            raise ValueError("Currently we only support a single column for 'on'")
-        # Add sources to objects
-        packed = pack(obj, name=name, on=on, dtype=dtype)
-        new_df = self.copy()
-        res = new_df.join(packed, how=how, on=on)
-        return res
+        # Pack the input object into a nested series
+        nested_series = pack(obj, name=name, dtype=dtype)
+    
+        # Create a new NestedFrame with the packed series
+        if name in self.columns:
+            # If column exists, we need to replace it
+            new_df = self.copy()
+            new_df[name] = nested_series
+        else:
+            # If new column, join it to the existing frame
+            new_df = self.join(nested_series, how=how, on=on)
+    
+        # Ensure the result is a NestedFrame
+        if not isinstance(new_df, NestedFrame):
+            new_df = NestedFrame(new_df)
+    
+        return new_df
 
     @classmethod
     def from_flat(cls, df, base_columns, nested_columns=None, on: str | None = None, name="nested"):
