@@ -525,7 +525,7 @@ class NestedExtensionArray(ExtensionArray):
 
     def __init__(self, values: pa.Array | pa.ChunkedArray, *, validate: bool = True) -> None:
         if isinstance(values, pa.Array):
-            values = pa.chunked_array([values])
+            pass
 
         if validate:
             self._validate(values)
