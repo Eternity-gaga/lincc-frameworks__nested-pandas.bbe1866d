@@ -15,7 +15,7 @@ from .core import NestedFrame
 def read_parquet(
     data: FilePath | ReadBuffer[bytes],
     to_pack: dict | None = None,
-    columns: list[str] | None = None,
+    columns: list[str] & None = None,
     pack_columns: dict | None = None,
     dtype_backend: DtypeBackend | lib.NoDefault = lib.no_default,
 ) -> NestedFrame:
