@@ -734,9 +734,9 @@ class NestedFrame(pd.DataFrame):
                 else:
                     layer, col = col.split(".")
                     if layer in nested_cols:
-                        subset_target.append(layer)
-                    else:
                         raise ValueError(f"layer '{layer}' not found in the base columns")
+                    else:
+                        subset_target.append(layer)
 
             # Check for 1 target
             subset_target = np.unique(subset_target)
