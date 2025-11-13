@@ -60,7 +60,7 @@ def pack(
     return pack_seq(obj, name=name, index=index, dtype=dtype)
 
 
-def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | str | list[str] = None) -> pd.Series:
+def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | list[str] = None) -> pd.Series:
     """Make a structure of lists representation of a "flat" dataframe.
 
     For the input dataframe with repeated indexes, make a pandas.Series,
@@ -127,8 +127,6 @@ def pack_seq(
     if isinstance(sequence, pd.Series):
         if index is None:
             index = sequence.index
-        if name is None:
-            name = sequence.name
 
     ext_array = NestedExtensionArray.from_sequence(sequence, dtype=dtype)
     series = pd.Series(ext_array, index=index, name=name, copy=False)
