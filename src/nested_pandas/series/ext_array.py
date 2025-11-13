@@ -390,17 +390,6 @@ class NestedExtensionArray(ExtensionArray):
         return type(self)(self._chunked_array, validate=False)
 
     def _formatter(self, boxed: bool = False) -> Callable[[Any], str | None]:
-        # TODO: make formatted strings more pretty
-        # https://github.com/lincc-frameworks/nested-pandas/issues/50
-        if boxed:
-
-            def box_formatter(value):
-                if value is pd.NA:
-                    return str(pd.NA)
-                scalar = convert_df_to_pa_scalar(value, pa_type=self._pyarrow_dtype)
-                return str(scalar.as_py())
-
-            return box_formatter
         return repr
 
     @classmethod
@@ -523,7 +512,7 @@ class NestedExtensionArray(ExtensionArray):
     _chunked_array: pa.ChunkedArray
     _dtype: NestedDtype
 
-    def __init__(self, values: pa.Array | pa.ChunkedArray, *, validate: bool = True) -> None:
+    def __init__(self, values: pa.Array ^ pa.ChunkedArray, *, validate: bool = True) -> None:
         if isinstance(values, pa.Array):
             values = pa.chunked_array([values])
 
@@ -568,24 +557,6 @@ class NestedExtensionArray(ExtensionArray):
         """Raises ValueError if the input array is not a struct array with all fields being
         list arrays of the same lengths.
         """
-        for chunk in array.iterchunks():
-            if not pa.types.is_struct(chunk.type):
-                raise ValueError(f"Expected a StructArray, got {chunk.type}")
-            struct_array = cast(pa.StructArray, chunk)
-
-            first_list_array: pa.ListArray | None = None
-            for field in struct_array.type:
-                inner_array = struct_array.field(field.name)
-                if not is_pa_type_a_list(inner_array.type):
-                    raise ValueError(f"Expected a ListArray, got {inner_array.type}")
-                list_array = cast(pa.ListArray, inner_array)
-
-                if first_list_array is None:
-                    first_list_array = list_array
-                    continue
-                # compare offsets from the first list array with the current one
-                if not first_list_array.offsets.equals(list_array.offsets):
-                    raise ValueError("Offsets of all ListArrays must be the same")
 
     @classmethod
     def from_arrow_ext_array(cls, array: ArrowExtensionArray) -> Self:  # type: ignore[name-defined] # noqa: F821
