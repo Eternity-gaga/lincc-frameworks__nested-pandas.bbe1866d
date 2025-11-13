@@ -342,7 +342,9 @@ class NestSeriesAccessor(Mapping):
         self._series.array.set_flat_field(key, pa_array, keep_dtype=True)
 
     def __iter__(self) -> Generator[str, None, None]:
-        return iter(self._series.array.field_names)
+        """Iterate over the field names of the nested series"""
+        for field in self.fields:
+            yield field
 
     def __len__(self) -> int:
         return len(self._series.array.field_names)
