@@ -174,13 +174,6 @@ class NestedDtype(ExtensionDtype):
         if not pa.types.is_struct(pyarrow_dtype):
             raise ValueError("NestedDtype can only be constructed with pyarrow struct type.")
         pyarrow_dtype = cast(pa.StructType, pyarrow_dtype)
-
-        for field in pyarrow_dtype:
-            if not is_pa_type_a_list(field.type):
-                raise ValueError(
-                    "NestedDtype can only be constructed with pyarrow struct type, all fields must be list "
-                    f"type. Given struct has unsupported field {field}"
-                )
         return pyarrow_dtype
 
     @property
@@ -189,8 +182,9 @@ class NestedDtype(ExtensionDtype):
         return {field.name: field.type.value_type for field in self.pyarrow_dtype}
 
     @property
-    def field_names(self) -> list[str]:
+    def field_names(self) ->list[str]:
         """The list of field names of the nested type"""
+        """TODO: Implement this function"""
         return [field.name for field in self.pyarrow_dtype]
 
     @classmethod
