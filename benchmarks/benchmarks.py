@@ -63,9 +63,21 @@ class ReassignHalfOfNestedSeries:
 
     def setup(self):
         """Set up the benchmark environment."""
-        # When we had NestedExtentionArray inheriting ArrowExtentionArray, it sorted the fields, so we need to
-        # order by field name here for backwards compatibility.
-        dtype = NestedDtype.from_fields({"band": pa.string(), "flux": pa.float64(), "time": pa.float64()})
+        # Create a DataFrame template for the new series
+        new_df = pd.DataFrame(
+            {
+                "time": np.arange(self.n_sources, dtype=np.float64),
+                "flux": np.linspace(0, 1, self.n_sources),
+                "band": np.full_like("lsstg", self.n_sources),
+            }
+        )
+        # Create the new series with half as many elements (since we're assigning every other element)
+        self.new_series = pd.Series(
+            [new_df] * (self.n_objects // 2),
+            dtype=NestedDtype.from_fields({"band": pa.string(), "flux": pa.float64(), "time": pa.float64()}),
+        )
+    
+        # Create the original series
         original_df = pd.DataFrame(
             {
                 "time": np.linspace(0, 1, self.n_sources),
@@ -75,17 +87,8 @@ class ReassignHalfOfNestedSeries:
         )
         self.series = pd.Series(
             [original_df] * self.n_objects,
-            dtype=dtype,
+            dtype=NestedDtype.from_fields({"band": pa.string(), "flux": pa.float64(), "time": pa.float64()}),
         )
-
-        new_df = pd.DataFrame(
-            {
-                "time": np.arange(self.n_sources, dtype=np.float64),
-                "flux": np.linspace(0, 1, self.n_sources),
-                "band": np.full_like("lsstg", self.n_sources),
-            }
-        )
-        self.new_series = pd.Series([new_df] * (self.n_objects // 2), dtype=dtype)
 
     def run(self):
         """Run the benchmark."""
