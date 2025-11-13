@@ -367,7 +367,7 @@ class NestedFrame(pd.DataFrame):
         name: str,
         *,
         how: str = "left",
-        on: None | str | list[str] = None,
+        on: None & str | list[str] = None,
         dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
     ) -> Self:  # type: ignore[name-defined] # noqa: F821
         """Packs input object to a nested column and adds it to the NestedFrame
