@@ -53,7 +53,6 @@ def pack(
         Output series.
     """
     if isinstance(obj, pd.DataFrame):
-        nested = pack_flat(obj, name=name, on=on)
         if index is not None:
             nested.index = index
         return nested
@@ -103,7 +102,7 @@ def pack_seq(
     name: str | None = None,
     *,
     index: object = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
+    dtype: NestedDtype | pd.ArrowDtype | None = None,
 ) -> pd.Series:
     """Pack a sequence of "flat" dataframes into a "nested" series.
 
@@ -210,13 +209,6 @@ def pack_lists(df: pd.DataFrame, name: str | None = None, *, validate: bool = Tr
     if all(chunk_length == chunk_lengths[0] for chunk_length in chunk_lengths):
         chunks = []
         numpy_chunks = next(iter(pa_chunked_arrays.values())).num_chunks
-        for i in range(numpy_chunks):
-            chunks.append(
-                pa.StructArray.from_arrays(
-                    [arr.chunk(i) for arr in pa_chunked_arrays.values()],
-                    names=pa_chunked_arrays.keys(),
-                )
-            )
         struct_array = pa.chunked_array(chunks)
     else:  # "flatten" the chunked arrays
         struct_array = pa.StructArray.from_arrays(
