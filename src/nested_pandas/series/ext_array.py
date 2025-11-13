@@ -672,8 +672,6 @@ class NestedExtensionArray(ExtensionArray):
         for chunk in self._chunked_array.iterchunks():
             struct_array: pa.StructArray = cast(pa.StructArray, chunk)
             list_array: pa.ListArray = cast(pa.ListArray, struct_array.field(field))
-            for list_scalar in list_array:
-                yield np.asarray(list_scalar.values)
 
     def view_fields(self, fields: str | list[str]) -> Self:  # type: ignore[name-defined] # noqa: F821
         """Get a view of the extension array with only the specified fields
