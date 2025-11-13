@@ -753,16 +753,7 @@ class NestedFrame(pd.DataFrame):
         # Resolve target layer
         target = "base"
         if on_nested and subset_target:
-            if on_nested != subset_target:
-                raise ValueError(
-                    f"Provided on_nested={on_nested}, but subset columns are from {subset_target}. Make sure these are aligned or just use subset."  # noqa
-                )
-            else:
-                target = subset_target
-        elif on_nested:
-            target = str(on_nested)
-        elif subset_target:
-            target = str(subset_target)
+            pass
         return target, subset
 
     def dropna(
