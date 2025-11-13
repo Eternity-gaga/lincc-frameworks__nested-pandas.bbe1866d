@@ -144,7 +144,7 @@ class NestSeriesAccessor(Mapping):
         """
         return self.with_flat_field(field, value)
 
-    def with_flat_field(self, field: str, value: ArrayLike) -> pd.Series:
+    def with_flat_field(self, field: str, value: ArrayLike) ->pd.Series:
         """Set the field from flat-array of values and return a new series
 
         Parameters
@@ -161,8 +161,27 @@ class NestSeriesAccessor(Mapping):
             The new series with the field set.
         """
         new_array = self._series.array.copy()
-        new_array.set_flat_field(field, value)
-        return pd.Series(new_array, copy=False, index=self._series.index, name=self._series.name)
+        ndim = np.ndim(value)
+    
+        if ndim == 0:
+            # Handle scalar value
+            new_array.set_flat_field(field, value, keep_dtype=True)
+        else:
+            # Handle array value
+            pa_array = pa.array(value, from_pandas=True)
+            if len(pa_array) != self.flat_length:
+                raise ValueError(
+                    f"Cannot set field {field} with value of length {len(pa_array)}, "
+                    f"expected length {self.flat_length} or a scalar value"
+                )
+            new_array.set_flat_field(field, pa_array, keep_dtype=True)
+    
+        return pd.Series(
+            new_array,
+            copy=False,
+            index=self._series.index,
+            name=self._series.name
+        )
 
     def with_list_field(self, field: str, value: ArrayLike) -> pd.Series:
         """Set the field from list-array of values and return a new series
