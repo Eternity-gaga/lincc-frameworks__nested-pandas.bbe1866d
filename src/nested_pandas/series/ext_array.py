@@ -488,7 +488,7 @@ class NestedExtensionArray(ExtensionArray):
                 scalars: list[pa.Scalar] = []
                 for v in value:
                     # If pa_type is not specified, then cast to the first non-null type
-                    if pa_type is None and len(scalars) > 0 and not isinstance(scalars[-1], pa.NullScalar):
+                    if len(scalars) > 0 and pa_type is None and not isinstance(scalars[-1], pa.NullScalar):
                         pa_type = scalars[-1].type
                     scalars.append(cls._box_pa_scalar(v, pa_type=pa_type))
                 # We recast the scalars to the specified type.
