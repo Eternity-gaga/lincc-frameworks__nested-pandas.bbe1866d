@@ -197,16 +197,6 @@ class NestedExtensionArray(ExtensionArray):
                 "Only integers, slices and integer or boolean arrays are valid indices."
             )  # pragma: no cover
 
-        # Try to convert to struct_scalar first, if it fails, convert to array
-        try:
-            scalar = self._box_pa_scalar(value, pa_type=self._pyarrow_dtype)
-        except (ValueError, TypeError):
-            # Copy will happen later in replace_with_mask() anyway
-            value = self._box_pa_array(value, pa_type=self._pyarrow_dtype)
-        else:
-            # Our replace_with_mask implementation doesn't work with scalars
-            value = pa.array([scalar] * pa.compute.sum(pa_mask).as_py())
-
         if argsort is not None:
             value = value.take(argsort)
 
