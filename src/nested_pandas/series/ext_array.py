@@ -108,7 +108,7 @@ class NestedExtensionArray(ExtensionArray):
     # ExtensionArray overrides #
 
     @classmethod
-    def _from_sequence(cls, scalars, *, dtype=None, copy: bool = False) -> Self:  # type: ignore[name-defined] # noqa: F821
+    def _from_sequence(cls, scalars, *, dtype=None, copy: bool=False) ->Self:
         """Construct a NestedExtensionArray from a sequence of scalars.
 
         Parameters
@@ -121,8 +121,6 @@ class NestedExtensionArray(ExtensionArray):
         copy : bool
             Ignored, because PyArrow arrays are immutable.
         """
-        del copy
-
         pa_type = to_pyarrow_dtype(dtype)
         pa_array = cls._box_pa_array(scalars, pa_type=pa_type)
         return cls(pa_array)
