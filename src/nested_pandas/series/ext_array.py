@@ -282,7 +282,8 @@ class NestedExtensionArray(ExtensionArray):
         return self._chunked_array.is_null().to_numpy()
 
     @property
-    def _hasna(self) -> bool:
+    def _hasna(self) ->bool:
+        """Return True if there are any missing values in the array"""
         return self._chunked_array.null_count > 0
 
     # We do not implement it yet, neither ArrowExtensionArray does for struct arrays
