@@ -347,8 +347,16 @@ class NestSeriesAccessor(Mapping):
     def __len__(self) -> int:
         return len(self._series.array.field_names)
 
-    def __eq__(self, other) -> bool:
-        if not isinstance(other, type(self)):
+    def __eq__(self, other) ->bool:
+        """Compare two NestSeriesAccessor instances for equality.
+
+        Returns
+        -------
+        bool
+            True if both accessors have the same underlying series with identical
+            nested data and field names, False otherwise.
+        """
+        if not isinstance(other, NestSeriesAccessor):
             return False
         return self._series.equals(other._series)
 
