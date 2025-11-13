@@ -110,7 +110,32 @@ class NestedDtype(ExtensionDtype):
 
     # ArrowDtype would return None so we do
     def _get_common_dtype(self, dtypes: list) -> None:
-        return None
+        """Find common dtype between NestedDtypes.
+    
+        Returns None if no common dtype can be found (following ArrowDtype behavior).
+        Returns self if all dtypes are compatible NestedDtypes with the same structure.
+    
+        Parameters
+        ----------
+        dtypes : list
+            List of dtypes to find common dtype for.
+        
+        Returns
+        -------
+        None or NestedDtype
+            The common dtype if found, None otherwise.
+        """
+        # Check all dtypes are NestedDtype
+        if not all(isinstance(dtype, NestedDtype) for dtype in dtypes):
+            return None
+    
+        # Check all dtypes have same field structure
+        first_fields = self.fields
+        for dtype in dtypes:
+            if dtype.fields != first_fields:
+                return None
+    
+        return self
 
     # Optional methods #
 
