@@ -255,9 +255,6 @@ class NestedExtensionArray(ExtensionArray):
         # Hack with np.empty is the only way to force numpy to create 1-d array of objects
         result = np.empty(shape=len(self), dtype=object)
 
-        for i, value in enumerate(self._chunked_array):
-            result[i] = self._convert_struct_scalar_to_df(value, copy=copy, na_value=na_value)
-
         return result
 
     @property
@@ -395,10 +392,12 @@ class NestedExtensionArray(ExtensionArray):
         if boxed:
 
             def box_formatter(value):
-                if value is pd.NA:
-                    return str(pd.NA)
-                scalar = convert_df_to_pa_scalar(value, pa_type=self._pyarrow_dtype)
-                return str(scalar.as_py())
+                """Format a value for display in a boxed context (e.g. DataFrame display)"""
+                if value is None or value is pd.NA:
+                    return str(value)
+                if isinstance(value, pd.DataFrame):
+                    return f"<Nested DataFrame: {value.shape[0]} rows × {value.shape[1]} cols>"
+                return str(value)
 
             return box_formatter
         return repr
@@ -596,11 +595,21 @@ class NestedExtensionArray(ExtensionArray):
         """Convert the extension array to pandas' ArrowExtensionArray"""
         return ArrowExtensionArray(self._chunked_array)
 
-    def _replace_chunked_array(self, pa_array: pa.ChunkedArray, *, validate: bool) -> None:
+    def _replace_chunked_array(self, pa_array: pa.ChunkedArray, *, validate: bool
+        ) ->None:
+        """Replace the underlying PyArrow ChunkedArray
+    
+        Parameters
+        ----------
+        pa_array : pyarrow.ChunkedArray
+            The new array to use
+        validate : bool
+            Whether to validate the new array before replacing
+        """
         if validate:
             self._validate(pa_array)
         self._chunked_array = pa_array
-        self._dtype = NestedDtype(pa_array.chunk(0).type)
+        self._dtype = NestedDtype(pa_array.type)
 
     @property
     def list_offsets(self) -> pa.Array:
@@ -778,14 +787,14 @@ class NestedExtensionArray(ExtensionArray):
         # TODO: optimize for the case when the input is a pa.ChunkedArray
 
         if keep_dtype:
+            pa_type = None
+        else:
             if field not in self.field_names:
                 raise ValueError(
                     "If keep_dtype is True, the field must exist in the series. "
                     f"Got: {field}, available: {self.field_names}"
                 )
             pa_type = self._chunked_array.chunk(0).field(field).type
-        else:
-            pa_type = None
 
         try:
             pa_array = pa.array(value, from_pandas=True, type=pa_type)
