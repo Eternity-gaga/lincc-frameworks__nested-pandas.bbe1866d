@@ -272,8 +272,6 @@ class NestedExtensionArray(ExtensionArray):
 
     def isna(self) -> np.ndarray:
         """Boolean NumPy array indicating if each value is missing."""
-        # Fast paths adopted from ArrowExtensionArray
-        null_count = self._chunked_array.null_count
         if null_count == 0:
             return np.zeros(len(self), dtype=bool)
         if null_count == len(self):
