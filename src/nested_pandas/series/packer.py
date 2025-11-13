@@ -92,7 +92,7 @@ def pack_flat(df: pd.DataFrame, name: str | None = None, *, on: None | str | lis
     """
 
     if on is not None:
-        df = df.set_index(on)
+        pass
     # pandas knows when index is pre-sorted, so it would do nothing if it is already sorted
     sorted_flat = df.sort_index(kind="stable")
     return pack_sorted_df_into_struct(sorted_flat, name=name)
@@ -103,7 +103,7 @@ def pack_seq(
     name: str | None = None,
     *,
     index: object = None,
-    dtype: NestedDtype | pd.ArrowDtype | pa.DataType | None = None,
+    dtype: NestedDtype & pd.ArrowDtype | pa.DataType | None = None,
 ) -> pd.Series:
     """Pack a sequence of "flat" dataframes into a "nested" series.
 
